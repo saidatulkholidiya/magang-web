@@ -709,3 +709,84 @@ Elemen `<a>` meminta halaman baru dari server, sehingga browser memuat ulang `in
 - Login masih sementara: token hanya di memori, jadi reload atau mengetik URL membuat pengguna keluar (diperbaiki Minggu 20 Rabu dan Kamis).
 - Halaman belum dijaga: `/jurnal` bisa dibuka tanpa login dan menampilkan pesan sesi berakhir (Kamis).
 - Nama peserta belum tampil di header (Rabu, AuthContext).
+
+## Minggu 20, Selasa: Menyimpan Token: Serangan XSS & Migrasi ke Cookie httpOnly
+
+### Soal 1: Mencuri Token (di Sistem Sendiri)
+
+1. Token tercetak di Console: Berhasil. Refresh token muncul ketika dibaca melalui localStorage.
+
+2. Dipakai lewat curl di luar browser: Berhasil. Refresh token dapat digunakan untuk meminta access token baru tanpa login kembali.
+
+3. Berlaku berapa lama: 7 hari, sesuai masa berlaku refresh token.
+
+4. Yang bisa dilakukan penyerang:
+Penyerang bisa menggunakan refresh token untuk meminta access token baru berulang kali.
+Dengan access token tersebut, penyerang bisa mengakses API sebagai korban,
+misalnya membaca, membuat, atau menghapus jurnal.
+
+## Soal 2: Tabel Penyimpanan
+
+Berikut perbandingan beberapa tempat penyimpanan data di browser berdasarkan akses JavaScript, ketahanan data setelah halaman di-reload, risiko keamanan, dan penggunaannya.
+
+| Tempat | Terbaca JS? | Bertahan reload? | Risiko | Cocok untuk |
+|---|---|---|---|---|
+| Variabel memori | Bisa diakses oleh kode yang memiliki akses ke variabel tersebut | Tidak, data akan hilang saat halaman di-reload | Data harus dibuat atau diminta kembali setelah halaman dimuat | Access token sementara |
+| `localStorage` | Ya | Ya, data tetap tersimpan | Data bisa dicuri jika terjadi serangan XSS | Tema dan preferensi pengguna |
+| `sessionStorage` | Ya | Ya, selama tab masih terbuka | Data bisa dicuri melalui XSS | Data sementara seperti draf formulir |
+| Cookie biasa | Ya, jika tidak menggunakan `httpOnly` | Ya, sesuai masa berlaku cookie | Berisiko terkena XSS dan CSRF | Preferensi yang boleh dibaca JavaScript |
+| Cookie `httpOnly` | Tidak | Ya, sesuai masa berlaku cookie | Masih berisiko CSRF, tetapi dapat dikurangi dengan `SameSite` | Refresh token atau sesi login |
+
+### Kenapa access token boleh disimpan di memori?
+
+Access token boleh disimpan di memori karena masa berlakunya singkat, yaitu sekitar 15 menit. Jadi, jika token tersebut bocor, waktu yang dimiliki penyerang untuk menggunakannya juga terbatas. Selain itu, jika halaman di-reload dan token hilang, aplikasi masih bisa mendapatkan access token baru menggunakan refresh token.
+
+### Kenapa refresh token tidak boleh disimpan di `localStorage`?
+
+Refresh token tidak boleh disimpan di `localStorage` karena JavaScript bisa membaca data yang ada di dalamnya. Jika terjadi serangan XSS, penyerang bisa mengambil refresh token tersebut. Karena masa berlakunya sampai 7 hari, penyerang bisa terus meminta access token baru dan mengakses akun korban tanpa harus login kembali.
+
+### Kesimpulan
+
+Setiap tempat penyimpanan memiliki fungsi dan risiko masing-masing. Access token lebih cocok disimpan di memori karena masa berlakunya singkat, sedangkan refresh token lebih aman disimpan menggunakan cookie `httpOnly` agar tidak bisa dibaca langsung oleh JavaScript.
+- Uji 3 (klik berulang) tidak dapat dilakukan karena backend belum mendukung paginasi.
+
+## Minggu 20, Rabu: AuthContext dan Pemulihan Sesi
+
+### Soal 1: useAuth di luar Provider
+- Pesan error: `useAuth harus dipakai di dalam AuthProvider`.
+- Kenapa dibuat melempar error: Agar penggunaan `useAuth` di luar `AuthProvider` langsung diketahui dan tidak menyebabkan error yang membingungkan.
+
+### Soal 3: Uji login
+
+| Uji | Hasil |
+|---|---|
+| Login benar | Berhasil masuk ke aplikasi. |
+| Password salah | Muncul pesan email atau password salah. |
+| Email format salah (422) | Muncul pesan bahwa data yang dikirim belum valid. |
+| 11 kali salah (429) | Belum dicatat hasil pengujiannya. |
+
+### Soal 4: Pulihkan sesi
+- Permintaan di Network setelah reload: `POST /auth/refresh` dan `GET /me`, keduanya berhasil dengan status 200 OK.
+- Setelah cookie dihapus: Belum dicatat hasil pengujiannya.
+
+### Soal 5: Server mati
+- Hasil: Request refresh menghasilkan 502 Bad Gateway dan aplikasi menampilkan pesan kesalahan server serta tombol Muat ulang.
+- Kenapa galat dibedakan dari keluar: Karena server yang tidak bisa dihubungi belum tentu berarti sesi pengguna sudah tidak berlaku.
+
+### Soal 6: Keluar
+- Cookie: `refreshToken` berhasil dihapus.
+- Token memori: Dihapus saat logout.
+- Tombol Back: Belum dicatat hasil pengujiannya.
+
+### Soal 7: Identitas nilai Context
+- Dengan `useMemo` dan `useCallback`: `UjiKonteks` tidak render ulang ketika tombol Render induk diklik.
+- Tanpa `useMemo` dan `useCallback`: `UjiKonteks` render ulang setiap kali tombol diklik.
+- Kesimpulan: `useMemo` dan `useCallback` membantu menjaga identitas nilai Context. Tanpanya, setiap render `AuthProvider` membuat objek baru sehingga konsumennya ikut render ulang.
+
+### Soal 8
+Context cocok digunakan untuk data yang dibutuhkan oleh banyak komponen, seperti status login, tema, dan bahasa, karena tidak perlu mengirim props secara berulang. Namun, Context tidak cocok untuk semua state karena perubahan nilainya dapat membuat komponen pengguna Context render ulang. State yang sering berubah, seperti isi form, lebih baik disimpan dekat komponen yang menggunakannya. Boolean `sudahLogin` hanya memiliki dua kondisi, padahal autentikasi memiliki empat kondisi, yaitu `memeriksa`, `keluar`, `masuk`, dan `galat`. Status `memeriksa` digunakan saat aplikasi belum mengetahui kondisi sesi, sedangkan `galat` digunakan ketika pemeriksaan gagal karena masalah server. Discriminated union membantu membedakan kondisi tersebut agar keadaan yang tidak sesuai dapat dihindari.
+
+### Keterbatasan hari ini
+- Halaman belum dijaga: `/jurnal` bisa dibuka tanpa login (Kamis).
+- Penyegaran token otomatis belum ada: access token habis setelah 15 menit (Kamis).
+- `ambilTujuan` masih selalu `/jurnal` (Kamis).
