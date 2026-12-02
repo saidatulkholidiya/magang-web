@@ -1,5 +1,5 @@
 
-import { ApiError, bacaErrorBody } from "./errors";
+import { ApiError, adalahKode, bacaErrorBody } from "./errors";
 import { BASE_URL } from "../config";
 import type { RefreshResponse } from "./types";
 
@@ -15,22 +15,19 @@ interface OpsiRequest {
 const LINTAS_ORIGIN = BASE_URL.startsWith("http");
 
 let accessToken: string | null = null;
+let sedangRefresh: Promise<string> | null = null;
+
+// Handler untuk memberi tahu AuthProvider jika sesi berakhir.
+let tanganiSesiBerakhir: (() => void) | null = null;
 
 export function setAccessToken(token: string | null): void {
   accessToken = token;
 }
 
-// Handler untuk memberi tahu AuthProvider jika sesi berakhir
-let sesiBerakhirHandler: (() => void) | null = null;
-
 export function setSesiBerakhirHandler(
   handler: (() => void) | null
 ): void {
-  sesiBerakhirHandler = handler;
-}
-
-export function beritahuSesiBerakhir(): void {
-  sesiBerakhirHandler?.();
+  tanganiSesiBerakhir = handler;
 }
 
 function buatUrl(
@@ -48,7 +45,8 @@ function buatUrl(
   return url.toString();
 }
 
-export async function request<T>(
+// Mengirim request biasa tanpa mekanisme refresh atau retry.
+async function kirim<T>(
   metode: Metode,
   path: string,
   opsi: OpsiRequest = {}
@@ -132,14 +130,56 @@ export async function request<T>(
   return json as T;
 }
 
-// Meminta access token baru menggunakan cookie refreshToken
-export async function refreshSekali(): Promise<string> {
-  const body = await request<RefreshResponse>(
-    "POST",
-    "/auth/refresh"
-  );
+// Meminta access token baru menggunakan cookie refreshToken.
+// Jika beberapa request memanggil fungsi ini bersamaan,
+// semuanya akan menggunakan Promise refresh yang sama.
+export function refreshSekali(): Promise<string> {
+ //sedangRefresh = null;
+ if (sedangRefresh === null) {
+    sedangRefresh = (async () => {
+      try {
+        const body = await kirim<RefreshResponse>(
+          "POST",
+          "/auth/refresh"
+        );
 
-  setAccessToken(body.data.accessToken);
+        accessToken = body.data.accessToken;
 
-  return body.data.accessToken;
+        return body.data.accessToken;
+      } finally {
+        sedangRefresh = null;
+      }
+    })();
+  }
+
+  return sedangRefresh;
+}
+
+// Mengirim request dan mencoba ulang satu kali jika access token kedaluwarsa.
+export async function request<T>(
+  metode: Metode,
+  path: string,
+  opsi: OpsiRequest = {}
+): Promise<T> {
+  try {
+    return await kirim<T>(metode, path, opsi);
+  } catch (err) {
+    if (!adalahKode(err, "TOKEN_EXPIRED")) {
+      throw err;
+    }
+
+    try {
+      await refreshSekali();
+    } catch (errRefresh) {
+      if (errRefresh instanceof ApiError && errRefresh.status === 401) {
+        accessToken = null;
+        tanganiSesiBerakhir?.();
+      }
+
+      throw errRefresh;
+    }
+
+    // Request awal dicoba ulang tepat satu kali.
+    return kirim<T>(metode, path, opsi);
+  }
 }
