@@ -35,6 +35,13 @@ export function LayoutAplikasi() {
           <NavLink to="/profil" className={kelasTautan}>
             Profil
           </NavLink>
+
+          {auth.status === "masuk" &&
+            auth.pengguna.role === "mentor" && (
+              <NavLink to="/mentor/jurnal" className={kelasTautan}>
+                Panel Mentor
+              </NavLink>
+            )}
         </nav>
 
         {auth.status === "masuk" ? (

@@ -790,3 +790,169 @@ Context cocok digunakan untuk data yang dibutuhkan oleh banyak komponen, seperti
 - Halaman belum dijaga: `/jurnal` bisa dibuka tanpa login (Kamis).
 - Penyegaran token otomatis belum ada: access token habis setelah 15 menit (Kamis).
 - `ambilTujuan` masih selalu `/jurnal` (Kamis).
+
+# Minggu 20, Kamis: Penyegaran Token, Rute Terlindungi, Role
+
+## Soal 1: Keputusan Desain Klien API
+
+1. **Menggunakan `request`:** Semua permintaan API menggunakan fungsi `request` agar proses pengiriman request, penanganan error, dan penyegaran token dikelola melalui satu tempat.
+2. **Hanya menangani `TOKEN_EXPIRED`:** Refresh token hanya dijalankan ketika server mengembalikan kode error `TOKEN_EXPIRED`, bukan untuk semua jenis error.
+3. **Satu kali percobaan ulang:** Setelah access token berhasil diperbarui, request awal dicoba kembali maksimal satu kali agar tidak terjadi perulangan request tanpa batas.
+4. **Menggunakan `finally`:** Bagian `finally` digunakan untuk mengembalikan status proses refresh agar permintaan berikutnya tetap bisa melakukan refresh jika diperlukan.
+5. **Menggunakan handler sesi berakhir:** Jika refresh token gagal dengan status 401, access token dihapus dan handler dipanggil agar aplikasi mengetahui bahwa sesi pengguna sudah berakhir.
+
+## Soal 2: Uji Token 10 Detik
+
+Pengujian dilakukan dengan mengubah sementara `JWT_ACCESS_EXPIRES_IN` menjadi `10s` pada backend.
+
+### Skenario 1: Urutan di Network
+
+Ketika access token kedaluwarsa, urutan request yang terjadi adalah:
+
+1. Request API pertama dikirim menggunakan access token yang sudah kedaluwarsa.
+2. Server mengembalikan error `TOKEN_EXPIRED`.
+3. Frontend mengirim `POST /auth/refresh`.
+4. Server mengembalikan access token baru.
+5. Request API awal dikirim ulang menggunakan access token baru.
+6. Request berhasil mendapatkan respons dari server.
+
+### Skenario 2: Lima Permintaan Serentak
+
+Lima permintaan `ambilProfil()` dijalankan secara bersamaan ketika access token sudah kedaluwarsa.
+
+Hasil pengujian:
+- Jumlah permintaan `POST /auth/refresh`: **1 kali**.
+- Kelima permintaan menggunakan proses refresh yang sama.
+- Mekanisme single-flight berhasil mencegah permintaan refresh yang berulang.
+
+### Skenario 3: Cookie Dihapus
+
+Ketika refresh token tidak tersedia karena cookie dihapus, proses refresh gagal dengan status 401.
+
+Hasil pengujian:
+- Server mengembalikan 401 pada endpoint refresh.
+- Access token dihapus dari frontend.
+- Sesi pengguna diakhiri dan pengguna diarahkan kembali ke halaman login.
+
+## Soal 3: Tanpa Single-Flight
+
+Pengujian dilakukan dengan menonaktifkan sementara mekanisme single-flight dan menaikkan batas rate limit menjadi 100 agar semua permintaan refresh dapat diproses.
+
+**Jumlah POST refresh:** 5 kali untuk lima permintaan API yang dijalankan secara bersamaan. Kelima request refresh mendapatkan respons 200.
+
+**Risikonya:** Tanpa single-flight, beberapa permintaan dapat menjalankan refresh secara bersamaan sehingga terjadi permintaan yang berulang dan pemborosan proses di server. Jika refresh token menggunakan mekanisme rotasi, permintaan yang berjalan bersamaan juga berisiko menggunakan token lama yang sudah tidak berlaku dan menyebabkan refresh gagal. Pada pengujian ini, semua refresh berhasil karena backend belum menerapkan rotasi refresh token.
+
+Setelah pengujian selesai, konfigurasi dikembalikan:
+- `JWT_ACCESS_EXPIRES_IN=15m`.
+- Rate limit dikembalikan menjadi `10`.
+- Mekanisme single-flight diaktifkan kembali.
+
+## Soal 4: RutePrivat
+
+Pengujian dilakukan untuk memastikan halaman yang membutuhkan login hanya bisa dibuka ketika sesi pengguna valid.
+
+| Keadaan | Hasil |
+|---|---|
+| keluar | Pengguna diarahkan ke `/login` dan tujuan halaman sebelumnya disimpan melalui `state.dari`. |
+| memeriksa | Menampilkan pesan `Memeriksa sesi...` selama aplikasi memeriksa status login. |
+| galat | Menampilkan pesan kesalahan dan tombol `Muat ulang`, tanpa langsung mengarahkan pengguna ke halaman login. |
+
+Hasil pengujian:
+- Ketika pengguna logout lalu membuka `/jurnal`, aplikasi memeriksa sesi dan mengarahkan pengguna ke `/login`.
+- Ketika backend dimatikan, aplikasi menampilkan pesan kesalahan server dan tombol `Muat ulang`.
+- Ketika backend kembali tersedia, sesi dapat diperiksa kembali.
+
+## Soal 5: ambilTujuan
+
+Fungsi `ambilTujuan` digunakan untuk memastikan tujuan redirect setelah login hanya menggunakan path internal yang aman.
+
+### Pengujian 10 Input
+
+| No. | Nama Input | Nilai `dari` | Hasil |
+|---|---|---|---|
+| 1 | Path normal | `/jurnal?halaman=2` | `/jurnal?halaman=2` |
+| 2 | Kosong | `""` | `/jurnal` |
+| 3 | Undefined | `undefined` | `/jurnal` |
+| 4 | URL dengan `//` | `//evil.com` | `/jurnal` |
+| 5 | URL eksternal | `https://evil.com` | `/jurnal` |
+| 6 | Path dengan backslash | `/\evil.com` | `/jurnal` |
+| 7 | Halaman login | `/login` | `/jurnal` |
+| 8 | Objek tanpa properti `dari` | `{ lain: 1 }` | `/jurnal` |
+| 9 | `dari` berupa angka | `5` | `/jurnal` |
+| 10 | Path dengan query | `/jurnal?x=1` | `/jurnal?x=1` |
+
+**Hasil pengujian:** Seluruh 10 input berhasil sesuai harapan. Dua path internal dipertahankan, sedangkan delapan input yang tidak valid menggunakan tujuan bawaan `/jurnal`.
+
+### Pengujian Alur `?halaman=2`
+
+1. Pengguna logout dari aplikasi.
+2. Pengguna membuka `/jurnal?halaman=2` secara langsung.
+3. Aplikasi mengarahkan pengguna ke `/login`.
+4. Pengguna melakukan login.
+5. Setelah login berhasil, pengguna dikembalikan ke `/jurnal?halaman=2`.
+
+Hasilnya sesuai harapan karena query string tetap dipertahankan setelah proses login.
+
+## Soal 6: RuteRole
+
+`RuteRole` digunakan untuk membatasi akses halaman berdasarkan role pengguna.
+
+Hasil pengujian:
+
+| Pengguna | Pengujian | Hasil |
+|---|---|---|
+| Peserta | Membuka aplikasi | Menu Jurnal dan Profil muncul, sedangkan Panel Mentor tidak ditampilkan. |
+| Peserta | Membuka `/mentor/jurnal` secara langsung | Diarahkan ke `/403` dengan pesan akses ditolak. |
+| Mentor | Membuka aplikasi | Menu Panel Mentor ditampilkan. |
+| Mentor | Membuka `/mentor/jurnal` | Berhasil masuk ke halaman Panel Mentor. |
+
+Halaman `/403` menampilkan pesan:
+
+> 403: akses ditolak  
+> Kamu tidak punya hak untuk membuka halaman ini.
+
+Halaman Panel Mentor saat ini masih menampilkan kerangka:
+
+> Panel Mentor  
+> Daftar jurnal semua peserta ditampilkan di sini (dilengkapi di hari berikutnya).
+
+Hasil pemeriksaan kode:
+- `npm run lint` berhasil tanpa warning dan error.
+- `npm run build` berhasil.
+
+## Soal 7: UI Bukan Keamanan
+
+### Pengujian Endpoint Backend
+
+Pengujian dilakukan menggunakan access token dari akun peserta melalui `curl.exe`.
+
+Endpoint yang diuji:
+
+`GET /api/v1/jurnal`
+
+Hasil respons server:
+- **Status HTTP:** `403 Forbidden`.
+- **Kode error:** `FORBIDDEN`.
+- **Pesan:** `Aksi ini hanya untuk: mentor`.
+
+### Jawaban
+
+Keamanan data mentor tetap dijaga oleh server melalui pemeriksaan role (RBAC), sehingga pengguna dengan role peserta mendapatkan status 403 Forbidden dengan kode error `FORBIDDEN` ketika mencoba mengakses endpoint khusus mentor. Sementara itu, `RuteRole` di frontend hanya bertugas mengatur tampilan, seperti menyembunyikan menu Panel Mentor dan mengarahkan pengguna ke halaman `/403`. Kode JavaScript di frontend berjalan di komputer pengguna sehingga masih bisa dimodifikasi, dan pengguna juga bisa memanggil API secara langsung menggunakan `curl` tanpa melewati halaman React. Karena itu, pemeriksaan hak akses harus tetap dilakukan di backend agar tidak bisa dilewati hanya dengan mengubah tampilan frontend. Jika API mengembalikan `FORBIDDEN`, halaman mentor juga harus menangani respons tersebut dengan baik agar pengguna mendapatkan informasi bahwa mereka tidak memiliki izin untuk mengakses data.
+
+## Soal 8: `/login` Saat Sudah Masuk
+
+Pengujian dilakukan dengan langkah berikut:
+
+1. Pengguna login seperti biasa.
+2. Setelah berhasil masuk, pengguna mengetik `http://localhost:5173/login` pada address bar browser.
+3. Aplikasi menampilkan pesan `Memeriksa sesi...`.
+4. Setelah sesi berhasil dipulihkan, pengguna otomatis diarahkan ke `/jurnal`.
+
+**Hasil pengujian:** Sesuai harapan. Pengguna tidak melihat form login karena status autentikasi sudah `masuk`.
+
+Pengujian ini juga membuktikan bahwa pemulihan sesi dan fungsi `ambilTujuan` dapat bekerja bersama setelah halaman dimuat ulang.
+
+## Keterbatasan
+
+1. Refresh token belum menggunakan mekanisme rotasi sehingga refresh token yang sama masih dapat digunakan selama masa berlakunya.
+2. Halaman Panel Mentor masih berupa kerangka dan belum mengambil atau menampilkan data jurnal semua peserta dari API.
