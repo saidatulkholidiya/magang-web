@@ -957,3 +957,291 @@ Pengujian ini juga membuktikan bahwa pemulihan sesi dan fungsi `ambilTujuan` dap
 1. Refresh token belum menggunakan mekanisme rotasi sehingga refresh token yang sama masih dapat digunakan selama masa berlakunya.
 2. Halaman Panel Mentor masih berupa kerangka dan belum mengambil atau menampilkan data jurnal semua peserta dari API.
 
+# Minggu 20, Jum'at: Mini Project & "Coba Rusakkan Sesiku"
+
+### Tentang
+
+Aplikasi jurnal harian magang dengan frontend React, TypeScript, dan Vite yang terhubung ke API pada repository `api-magang`.
+
+Fitur yang dikembangkan meliputi login, pemulihan sesi saat halaman dibuka ulang, penyegaran access token otomatis, halaman yang membutuhkan login, serta panel mentor untuk melakukan review jurnal.
+
+### Menjalankan aplikasi
+
+```bash
+# Terminal 1: backend (folder api-magang)
+npm run dev
+
+# Terminal 2: frontend (folder magang-web)
+npm install
+npm run dev
+```
+
+- Backend berjalan di `http://localhost:3000`.
+- Frontend berjalan di `http://localhost:5173`.
+- Frontend menggunakan proxy Vite untuk meneruskan permintaan `/api` ke backend.
+
+### Akun uji lokal
+
+| Peran | Email | Password |
+|---|---|---|
+| Peserta | `peserta.uji@example.com` | `[ISI: password uji lokal]` |
+| Mentor | `mentor.uji@example.com` | `[ISI: password uji lokal]` |
+
+Gunakan password khusus untuk pengujian proyek ini. Jangan menggunakan password pribadi atau password yang dipakai di layanan lain.
+
+Role mentor tidak dipilih saat registrasi. Untuk keperluan pengujian lokal, role dapat diubah melalui database development:
+
+```sql
+UPDATE peserta
+SET role = 'mentor'
+WHERE email = 'mentor.uji@example.com';
+```
+
+### Rute dan hak akses
+
+| URL | Halaman | Hak akses |
+|---|---|---|
+| `/login` | Login | Semua pengguna |
+| `/jurnal` | Jurnal saya | Pengguna yang sudah login |
+| `/jurnal/:id` | Detail jurnal | Pengguna yang sudah login |
+| `/profil` | Profil pengguna | Pengguna yang sudah login |
+| `/mentor/jurnal` | Panel mentor | Mentor |
+| `/403` | Akses ditolak | Semua pengguna |
+| Rute lainnya | 404 | Semua pengguna |
+
+---
+
+## Arsitektur autentikasi
+
+### Dua token
+
+| Token | Umur | Penyimpanan | Kegunaan |
+|---|---|---|---|
+| Access token | 15 menit | Variabel memori frontend | Dikirim melalui header `Authorization` |
+| Refresh token | 7 hari | Cookie `httpOnly` | Meminta access token baru |
+
+Refresh token tidak disimpan di `localStorage` atau `sessionStorage`. JavaScript juga tidak dapat membaca isi cookie `httpOnly`.
+
+### Alur login
+
+```text
+Form login
+    |
+    v
+POST /api/v1/auth/login
+    |
+    v
+Server memeriksa email dan password
+    |
+    +---- Body: accessToken dan data peserta
+    |
+    +---- Set-Cookie: refreshToken
+    |     (httpOnly, SameSite=Strict)
+    |
+    v
+Access token disimpan di memori
+    |
+    v
+Status autentikasi menjadi "masuk"
+```
+
+### Alur pemulihan sesi
+
+Saat halaman pertama kali dibuka atau di-reload:
+
+```text
+Halaman dibuka
+    |
+    v
+Status "memeriksa"
+    |
+    v
+POST /api/v1/auth/refresh
+    |
+    +---- Berhasil: access token diperbarui
+    |        |
+    |        v
+    |      GET /api/v1/me
+    |        |
+    |        v
+    |      Status "masuk"
+    |
+    +---- Sesi tidak valid: status "keluar"
+    |
+    +---- Gangguan lain: status "galat"
+```
+
+### Alur penyegaran token otomatis
+
+```text
+Frontend mengirim permintaan API
+    |
+    v
+Server menjawab 401 TOKEN_EXPIRED
+    |
+    v
+Frontend memanggil POST /api/v1/auth/refresh
+    |
+    +---- Berhasil
+    |       |
+    |       v
+    |     Access token diperbarui
+    |       |
+    |       v
+    |     Permintaan sebelumnya diulang satu kali
+    |
+    +---- Gagal
+            |
+            v
+          Sesi berakhir dan pengguna diarahkan ke login
+```
+
+Penyegaran menggunakan mekanisme single-flight agar beberapa permintaan yang mengalami token kedaluwarsa secara bersamaan tidak membuat banyak permintaan refresh.
+
+### Alur logout
+
+```text
+Pengguna menekan tombol Keluar
+    |
+    v
+POST /api/v1/auth/logout
+    |
+    v
+Server mencabut refresh token dan menghapus cookie
+    |
+    v
+Frontend mengosongkan access token di memori
+    |
+    v
+Status menjadi "keluar"
+    |
+    v
+Pengguna diarahkan ke halaman login
+```
+
+### Cara menguji penyegaran token
+
+Untuk pengujian lokal, umur access token dapat dipersingkat menjadi 10 detik.
+
+1. Ubah `JWT_ACCESS_EXPIRES_IN=10s` di file `.env` backend.
+2. Restart backend.
+3. Login melalui frontend.
+4. Tunggu lebih dari 10 detik.
+5. Buka DevTools, pilih tab Network, lalu picu permintaan API.
+6. Periksa apakah permintaan mendapatkan respons token kedaluwarsa, dilanjutkan refresh, kemudian permintaan awal berhasil diulang.
+7. Setelah pengujian, kembalikan konfigurasi ke `JWT_ACCESS_EXPIRES_IN=15m`.
+
+---
+
+## Keputusan desain
+
+| Keputusan | Alasan |
+|---|---|
+| Refresh token menggunakan cookie `httpOnly` | JavaScript tidak dapat membaca token secara langsung |
+| Access token disimpan di memori | Mengurangi risiko token tersimpan permanen di browser |
+| Status autentikasi menggunakan beberapa keadaan | Membedakan proses pemeriksaan, login, logout, dan gangguan server |
+| `AuthProvider` menggunakan `useMemo` dan `useCallback` | Menjaga identitas nilai Context agar tidak berubah tanpa perlu |
+| Klien API tidak bergantung pada React | Pemisahan tanggung jawab antara komunikasi API dan pengelolaan state React |
+| Penyegaran token menggunakan single-flight | Mencegah beberapa permintaan refresh berjalan bersamaan |
+| Permintaan API diulang satu kali setelah refresh | Menghindari pengulangan tanpa batas |
+| Halaman dan filter jurnal disimpan dalam URL | Memudahkan navigasi, reload, dan mempertahankan filter |
+| `RuteRole` digunakan untuk pembatasan tampilan | Pengguna mendapat pengalaman navigasi yang sesuai dengan perannya, sedangkan backend tetap memeriksa hak akses |
+
+### Perbandingan tempat penyimpanan token
+
+| Tempat | Terbaca JavaScript? | Bertahan saat reload? | Risiko utama | Penggunaan |
+|---|---|---|---|---|
+| Variabel memori | Dapat diakses kode aplikasi | Tidak | Hilang saat reload | Access token |
+| `localStorage` | Ya | Ya | Pencurian melalui XSS | Tidak digunakan untuk token |
+| `sessionStorage` | Ya | Selama sesi tab | Pencurian melalui XSS | Tidak digunakan untuk token |
+| Cookie biasa | Ya | Ya | XSS dan CSRF | Tidak digunakan |
+| Cookie `httpOnly` | Tidak | Ya | CSRF masih perlu dimitigasi | Refresh token |
+
+### Perlindungan cookie `httpOnly`
+
+- Melindungi refresh token agar tidak dapat dibaca langsung oleh JavaScript.
+- Tidak sepenuhnya mencegah skrip berbahaya yang berjalan di halaman untuk memanggil API menggunakan cookie yang dikirim browser.
+- Karena itu, penggunaan `httpOnly` tetap perlu disertai pencegahan XSS dan pengaturan cookie yang aman.
+
+---
+
+## Struktur folder frontend
+
+```text
+src/
+├── api/
+│   ├── client.ts
+│   ├── auth.ts
+│   ├── jurnal.ts
+│   ├── errors.ts
+│   ├── pesan.ts
+│   ├── types.ts
+│   └── schema.d.ts
+├── auth/
+│   ├── context.ts
+│   ├── AuthProvider.tsx
+│   ├── useAuth.ts
+│   └── tujuan.ts
+├── routes/
+│   ├── RutePrivat.tsx
+│   └── RuteRole.tsx
+├── pages/
+├── components/
+├── hooks/
+├── App.tsx
+└── main.tsx
+```
+
+`schema.d.ts` merupakan file tipe TypeScript yang dihasilkan dari dokumen OpenAPI backend.
+
+---
+
+## Catatan perubahan backend
+
+Dokumentasi API diperbarui dengan beberapa penyesuaian:
+
+- Skema `cookieAuth` ditambahkan untuk autentikasi menggunakan cookie.
+- `refreshToken` tidak lagi didokumentasikan sebagai bagian dari body respons login.
+- Dokumentasi `GET /jurnal` mencakup parameter halaman, batas data, dan filter status review.
+- Dokumentasi `PATCH /jurnal/{id}/review` mencakup respons berhasil `200` dan validasi gagal `422`.
+- `docs/api-conventions.md` memuat bagian **Perubahan yang Mematahkan Klien** untuk menjelaskan perubahan mekanisme penyimpanan refresh token.
+- Dokumen OpenAPI diperbarui melalui `npm run docs:export`.
+- Tipe frontend dibuat ulang menggunakan `npm run api:types`.
+
+### Hasil pengujian
+
+Pengujian backend yang sudah dilakukan:
+
+| Perintah | Hasil |
+|---|---|
+| `npm test` | 17 test suite berhasil, 184 test lulus |
+| `npm run test:int` | 2 test suite berhasil, 5 test lulus |
+| `npm run docs:export` | Berhasil menghasilkan `docs/openapi.json` |
+
+Pengujian build frontend:
+
+| Perintah | Hasil |
+|---|---|
+| `npm run api:types` | Berhasil menghasilkan `src/api/schema.d.ts` |
+| `npm run build` | Berhasil, TypeScript dan Vite build tanpa error |
+
+---
+
+## Hasil uji "Coba Rusakkan Sesiku"
+
+Pengujian pada repository teman belum dilakukan karena repository teman belum siap.
+
+Hasil 12 skenario pengujian akan dicatat setelah sesi pengujian dilakukan dengan izin pemilik repository.
+
+| Status | Keterangan |
+|---|---|
+| Belum diuji | 12 skenario Langkah G |
+
+---
+
+## Batasan
+
+- Pengujian "Coba Rusakkan Sesiku" belum dilakukan.
+- Sinkronisasi logout antar-tab belum tersedia.
+- Pengujian keamanan lintas repository masih menunggu kesiapan repository teman.
+
