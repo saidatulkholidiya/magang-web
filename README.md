@@ -1245,3 +1245,42 @@ Hasil 12 skenario pengujian akan dicatat setelah sesi pengujian dilakukan dengan
 - Sinkronisasi logout antar-tab belum tersedia.
 - Pengujian keamanan lintas repository masih menunggu kesiapan repository teman.
 
+## Minggu 21, Senin: Dari useEffect ke TanStack Query
+
+### Soal 2: sebelum dan sesudah
+- Jumlah baris useJurnalSaya: 27 baris sebelum, 10 baris sesudah 7 baris.
+- Yang tidak perlu ditulis lagi: proses pengambilan data, pengaturan loading dan error secara manual menggunakan `useEffect` dan `useState`, karena sudah ditangani oleh TanStack Query.
+
+### Soal 3: Devtools
+- status / fetchStatus: `success` / `idle`.
+- Waktu menjadi stale: setelah 30 detik, sesuai pengaturan `staleTime: 30_000`.
+- Entri setelah pindah halaman: terdapat cache untuk halaman 1 dan halaman 2 dengan query key masing-masing.
+
+### Soal 4: perilaku baru
+
+| Uji | Hasil |
+|---|---|
+| a. Fokus kembali setelah >30 detik | Berhasil. Saat kembali ke tab, muncul request GET jurnal dengan status 200 karena data sudah stale. |
+| b. Profil lalu kembali | Data jurnal langsung tampil dari cache dan muncul tulisan "Memperbarui..." saat mengambil data terbaru. |
+| c. Backend mati, halaman baru | Muncul 3 permintaan (1 request awal dan 2 retry), kemudian menampilkan pesan error server. |
+| d. Backend mati, halaman di cache | Tetap menampilkan tampilan error, bukan daftar jurnal lama, karena komponen menampilkan Alert ketika query berstatus error. |
+
+### Soal 5: deduplikasi
+
+Berhasil. Dua komponen yang menggunakan hook `useJurnalSaya(1)` hanya menghasilkan 1 request GET jurnal. Di TanStack Query Devtools juga terlihat 2 observers pada query yang sama.
+
+### Soal 6: retry
+
+- Retry bawaan TanStack Query: 4 percobaan gagal (1 request awal dan 3 retry).
+- Retry custom: 1 percobaan saja karena error 404 termasuk kesalahan 4xx yang tidak perlu diulang.
+- Hasil pengujian terlihat pada halaman Profil melalui nilai `failureCount`.
+
+### Soal 7
+
+`status` menunjukkan kondisi data yang kita miliki, apakah masih menunggu, berhasil didapatkan, atau mengalami error. Sementara itu, `fetchStatus` menunjukkan apakah aplikasi sedang mengambil data dari server, sedang dijeda, atau tidak melakukan proses pengambilan data. Contoh `success` dan `fetching` terjadi ketika data jurnal dari cache sudah ditampilkan, tetapi aplikasi mengambil data terbaru lagi setelah data melewati `staleTime`. Hal ini terlihat saat kembali ke halaman jurnal dan daftar langsung muncul disertai tulisan "Memperbarui...". Jika data dari server disalin lagi ke `useState`, kita jadi memiliki dua sumber data yang harus dijaga agar tetap sama. Salinan tersebut tidak otomatis mengikuti perubahan cache dan kita juga harus mengurus sendiri proses pembatalan request, deduplikasi, serta retry. Karena itu, lebih baik TanStack Query mengelola server state dan komponen cukup mengambil data dari query yang tersedia.
+
+### Keterbatasan hari ini
+
+- Cache belum dibersihkan saat logout (Selasa).
+- Hook lain (`useJurnal`, `useProfil`, `useJurnalMentor`) masih versi lama.
+- Menambah jurnal masih memakai `invalidateQueries` langsung, belum menggunakan `useMutation` (Rabu).
