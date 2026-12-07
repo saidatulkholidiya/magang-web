@@ -1284,3 +1284,99 @@ Berhasil. Dua komponen yang menggunakan hook `useJurnalSaya(1)` hanya menghasilk
 - Cache belum dibersihkan saat logout (Selasa).
 - Hook lain (`useJurnal`, `useProfil`, `useJurnalMentor`) masih versi lama.
 - Menambah jurnal masih memakai `invalidateQueries` langsung, belum menggunakan `useMutation` (Rabu).
+
+## Minggu 21, Selasa: Cache, queryKey, dan Pagination Mulus
+
+### Soal 1: kunci terpusat
+
+Daftar kunci di `src/api/kunci.ts`:
+
+- `kunciJurnal.semua`: kunci utama untuk seluruh data jurnal.
+- `kunciJurnal.saya(halaman)`: membedakan cache jurnal peserta berdasarkan nomor halaman.
+- `kunciJurnal.mentor(filter)`: membedakan cache jurnal mentor berdasarkan halaman dan status review.
+- `kunciJurnal.detail(id)`: membedakan cache detail jurnal berdasarkan ID.
+- `kunciProfil.saya`: kunci untuk menyimpan cache data profil pengguna.
+
+Kunci dibuat terpusat agar penulisan `queryKey` konsisten dan memudahkan pengelolaan cache. Parameter seperti halaman, status review, dan ID dimasukkan ke dalam kunci agar data yang berbeda tidak menggunakan cache yang sama.
+
+### Soal 2: bukti kesegaran
+
+| staleTime | Aksi | Ada permintaan baru? | Kenapa |
+|---|---|---|---|
+| 30 detik | Kembali <10 detik | Tidak | Data masih dianggap fresh karena belum melewati 30 detik. |
+| 30 detik | Kembali >30 detik | Ya | Data sudah dianggap stale sehingga diambil ulang. |
+| 0 | Kembali cepat | Ya | Data langsung dianggap stale sehingga request baru dilakukan saat halaman dibuka kembali. |
+| Infinity | Kembali setelah 1 menit | Tidak | Data tetap dianggap fresh dan tidak diambil ulang secara otomatis. |
+
+Kesimpulan:
+
+Nilai `staleTime` menentukan berapa lama data dianggap fresh. Semakin pendek waktunya, semakin sering data dapat diambil ulang. Sebaliknya, `Infinity` mengurangi jumlah request, tetapi data berisiko tidak diperbarui secara otomatis. Nilai 30 detik menjadi kompromi antara kesegaran data dan jumlah request.
+
+### Soal 3: pagination mulus
+
+- Tanpa `placeholderData`: saat berpindah ke halaman yang belum memiliki cache, tampilan menampilkan kondisi loading terlebih dahulu.
+- Dengan `placeholderData: keepPreviousData`: data halaman sebelumnya tetap ditampilkan sementara data halaman berikutnya diambil, sehingga tidak terjadi kedipan loading.
+- Peran `isPlaceholderData`: digunakan untuk mengetahui apakah data yang tampil masih merupakan data halaman sebelumnya. Properti ini juga digunakan untuk menonaktifkan tombol Berikutnya selama data baru belum selesai dimuat dan memberikan efek transparansi pada daftar jurnal.
+
+Pengujian berhasil. Saat berpindah ke halaman berikutnya, data lama tetap tampil sementara data baru dimuat.
+
+### Soal 4: prefetch
+
+Bukti di Network:
+
+Saat membuka `/jurnal?halaman=1`, muncul request untuk halaman 1 dan halaman 2 secara otomatis tanpa menekan tombol Berikutnya.
+
+Ketika tombol Berikutnya ditekan, halaman 2 langsung ditampilkan tanpa request baru karena datanya sudah di-prefetch. Setelah halaman 2 dimuat, halaman 3 juga ikut di-prefetch.
+
+### Soal 5: bug kunci
+
+- Yang tampil saat status tidak ada di kunci: ketika memilih status review `belum` dan `sudah`, tampilan menggunakan data yang sama.
+- Penjelasan: status review tidak dimasukkan ke dalam `queryKey`, sehingga kedua filter menggunakan cache yang sama. Di TanStack Query Devtools hanya terlihat satu kunci, yaitu `["jurnal", "mentor", { "halaman": 1 }]`.
+
+Setelah percobaan, kunci dikembalikan dengan memasukkan seluruh objek filter, termasuk `statusReview`, agar setiap filter memiliki cache yang berbeda.
+
+### Soal 6: skipToken
+
+- ID tidak valid: `/jurnal/abc`, `/jurnal/0`, dan `/jurnal/-5` menampilkan halaman 404 tanpa request untuk mengambil detail jurnal.
+- ID valid: `/jurnal/33` berhasil mengambil detail jurnal dengan status `200 OK`. Data detail tampil di TanStack Query Devtools dengan kunci `["jurnal", "detail", 33]`.
+
+Pengujian berhasil. ID tidak valid tidak menjalankan request detail jurnal, sedangkan ID valid menjalankan request seperti biasa.
+
+### Soal 7: cache dan keamanan
+
+- Dengan `clear()`: setelah akun A logout, daftar query di TanStack Query Devtools menjadi kosong. Request logout berhasil dengan status `204 No Content`. Setelah login menggunakan akun B, request login berhasil dengan status `200 OK`. Saat membuka halaman jurnal, muncul pesan "Belum ada jurnal. Tulis jurnal pertamamu!". Jurnal akun A tidak muncul di akun B dan tidak ditemukan request jurnal dengan status `401`.
+- Tanpa `clear()`: setelah tiga pemanggilan `queryClient.clear()` dikomentari, query jurnal akun A masih menggunakan kunci yang sama, yaitu `["jurnal", "saya", {"halaman":1}]` dan `["jurnal", "saya", {"halaman":2}]`. Setelah logout dan login menggunakan akun B, query jurnal muncul kembali. Namun, jurnal akun A tidak terlihat di halaman akun B. Halaman menampilkan "Belum ada jurnal. Tulis jurnal pertamamu!" dan request GET jurnal akun B berhasil dengan status `200 OK`.
+
+Kesimpulan:
+
+Pengujian tanpa `clear()` tidak menunjukkan jurnal akun A tampil pada akun B. Namun, cache tidak dibersihkan secara eksplisit saat pergantian akun. Karena itu, `queryClient.clear()` tetap diperlukan untuk membersihkan cache ketika sesi berakhir, login berhasil, dan logout agar data dari sesi sebelumnya tidak terbawa ke sesi berikutnya.
+
+Setelah eksperimen, ketiga pemanggilan `queryClient.clear()` dikembalikan seperti semula.
+
+### Soal 8: hapus hook lama
+
+Berkas yang dihapus:
+
+- `src/hooks/useJurnalSaya.ts`
+- `src/hooks/useJurnal.ts`
+- `src/hooks/useJurnalMentor.ts`
+- `src/hooks/status.ts`
+
+Hook lama dihapus karena penggunaannya sudah digantikan oleh implementasi TanStack Query.
+
+Berkas yang tetap dipertahankan:
+
+- `src/hooks/jurnal.ts`
+- `src/hooks/profil.ts`
+- `src/hooks/usePenundaan.ts`
+
+Hook profil juga sudah dimigrasikan menggunakan `queryOptions` dan `useQuery`. Fungsi `ambilProfil` mendukung `AbortSignal` agar request dapat dibatalkan ketika diperlukan.
+
+Pemeriksaan akhir:
+- `npm run lint`: berhasil, 0 warnings dan 0 errors.
+- `npm run build`: berhasil, 127 modules transformed.
+
+### Keterbatasan hari ini
+
+- Menambah jurnal dan review masih memakai invalidasi/refetch manual, belum `useMutation` (Rabu).
+- Ketika pengambilan ulang di latar belakang gagal, tampilan beralih ke pesan error walau data lama masih ada di cache.

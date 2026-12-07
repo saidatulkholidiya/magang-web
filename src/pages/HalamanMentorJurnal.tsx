@@ -1,9 +1,10 @@
 
 import { useSearchParams } from "react-router";
-import { useJurnalMentor } from "../hooks/useJurnalMentor";
+import { adalahKode, keApiError } from "../api/errors";
 import { DaftarJurnalMentor } from "../components/jurnal/DaftarJurnalMentor";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
+import { useJurnalMentor } from "../hooks/jurnal";
 
 import styles from "./HalamanMentorJurnal.module.css";
 
@@ -19,7 +20,7 @@ export function HalamanMentorJurnal() {
   const statusReview =
     filter === "belum" || filter === "sudah" ? filter : undefined;
 
-  const { hasil, muatUlang } = useJurnalMentor(halaman, statusReview);
+  const query = useJurnalMentor({ halaman, statusReview });
 
   function ubahFilter(value: string) {
     const params = new URLSearchParams(searchParams);
@@ -72,52 +73,57 @@ export function HalamanMentorJurnal() {
         </label>
       </div>
 
-      {hasil.status === "memuat" && (
+      {query.status === "pending" && (
         <div className={styles.state}>
           <span className={styles.spinner} />
           <p>Memuat daftar jurnal...</p>
         </div>
       )}
 
-      {hasil.status === "gagal" && (
+      {query.status === "error" && (
         <div className={styles.state}>
           <Alert tipe="bahaya">
-            {hasil.error.kode === "FORBIDDEN"
+            {adalahKode(query.error, "FORBIDDEN")
               ? "Kamu tidak memiliki akses ke halaman mentor."
-              : hasil.error.message}
+              : keApiError(query.error).message}
           </Alert>
-          <Button onClick={muatUlang}>Coba lagi</Button>
+          <Button onClick={() => void query.refetch()}>
+            Coba lagi
+          </Button>
         </div>
       )}
 
-      {hasil.status === "berhasil" && (
+      {query.status === "success" && (
         <>
           <DaftarJurnalMentor
-            daftar={hasil.data.daftar}
-            onBerhasilReview={muatUlang}
+            daftar={query.data.daftar}
+            onBerhasilReview={() => void query.refetch()}
           />
 
-          {hasil.data.meta.totalPages > 0 && (
+          {query.data.meta.totalPages > 0 && (
             <nav
               className={styles.pagination}
               aria-label="Navigasi halaman jurnal"
             >
               <Button
                 variant="secondary"
-                disabled={halaman <= 1}
+                disabled={halaman <= 1 || query.isPlaceholderData}
                 onClick={() => ubahHalaman(halaman - 1)}
               >
                 Sebelumnya
               </Button>
 
               <span>
-                Halaman <strong>{hasil.data.meta.page}</strong> dari{" "}
-                <strong>{hasil.data.meta.totalPages}</strong>
+                Halaman <strong>{query.data.meta.page}</strong> dari{" "}
+                <strong>{query.data.meta.totalPages}</strong>
               </span>
 
               <Button
                 variant="secondary"
-                disabled={halaman >= hasil.data.meta.totalPages}
+                disabled={
+                  halaman >= query.data.meta.totalPages ||
+                  query.isPlaceholderData
+                }
                 onClick={() => ubahHalaman(halaman + 1)}
               >
                 Berikutnya

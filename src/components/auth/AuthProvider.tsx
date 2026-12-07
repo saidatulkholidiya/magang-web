@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -6,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { ApiError } from "../../api/errors";
 import { login, logout, pulihkanSesi } from "../../api/auth";
@@ -23,6 +23,8 @@ interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps) {
+  const queryClient = useQueryClient();
+
   const [auth, setAuth] = useState<StatusAuth>({
     status: "memeriksa",
   });
@@ -66,32 +68,37 @@ export function AuthProvider({ children }: AuthProviderProps) {
   useEffect(() => {
     setSesiBerakhirHandler(() => {
       setAccessToken(null);
+      queryClient.clear();
       setAuth({ status: "keluar" });
     });
 
     return () => {
       setSesiBerakhirHandler(null);
     };
-  }, []);
+  }, [queryClient]);
 
   // Login
   const masuk = useCallback(
     async (email: string, password: string) => {
       const pengguna = await login(email, password);
+      queryClient.clear();
       setAuth({ status: "masuk", pengguna });
     },
-    []
+    [queryClient]
   );
 
   // Logout
   const keluar = useCallback(async () => {
     try {
       await logout();
-    } finally {
-      setAccessToken(null);
-      setAuth({ status: "keluar" });
+    } catch {
+      // Sesi di klien tetap diakhiri.
     }
-  }, []);
+
+    setAccessToken(null);
+    queryClient.clear();
+    setAuth({ status: "keluar" });
+  }, [queryClient]);
 
   // Nilai Context dijaga agar identitasnya stabil
   const nilai = useMemo(

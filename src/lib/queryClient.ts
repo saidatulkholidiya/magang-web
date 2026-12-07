@@ -6,6 +6,8 @@ export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      //staleTime: 0,
+      //staleTime: Infinity,
 
       // Konfigurasi utama: retry custom
       retry: (jumlahGagal, error) => {

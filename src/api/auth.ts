@@ -19,10 +19,11 @@ export async function login(email: string, password: string) {
 }
 
 // Mengambil profil peserta menggunakan access token
-export async function ambilProfil() {
+export async function ambilProfil(signal?: AbortSignal) {
   const body = await request<PesertaResponse>(
     "GET",
-    "/me"
+    "/me",
+    { signal }
   );
 
   return body.data;
