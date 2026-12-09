@@ -1446,3 +1446,90 @@ Query digunakan untuk mengambil data dari server dan hasilnya disimpan dalam cac
 
 - Form jurnal masih memakai state manual. Pada Kamis akan dipelajari React Hook Form dan Zod.
 - Saat pengambilan ulang di latar belakang gagal, tampilan belum secara khusus membedakan data lama yang masih tersedia dengan kegagalan mengambil data terbaru.
+
+## Minggu 21, Kamis: React Hook Form, Zod, dan Error Server
+
+### Soal 1: Skema Zod dan tipe turunan
+
+Pengujian dilakukan dengan menambahkan sementara properti `percobaan: z.string()` pada `skemaFormJurnal`. TypeScript menunjukkan error pada `defaultValues` setelah ditambahkan `satisfies NilaiFormJurnal`, karena properti `percobaan` belum tersedia. Hal ini membuktikan bahwa tipe form mengikuti skema Zod. Setelah pengujian, properti sementara dihapus dan kode dikembalikan seperti semula.
+
+### Soal 2: Implementasi React Hook Form
+
+| Pengujian | Hasil |
+|---|---|
+| Fokus ke kolom pertama yang salah | Berhasil. Kolom kegiatan otomatis terfokus saat validasi gagal. Kolom link commit juga otomatis terfokus ketika URL tidak valid. |
+| Tombol saat `isSubmitting` | Berhasil. Tombol menjadi nonaktif dan menampilkan **Menyimpan...** selama proses penyimpanan menggunakan Slow 4G. |
+| Setelah berhasil menyimpan | Berhasil. Form kembali kosong setelah jurnal berhasil disimpan dan daftar jurnal diperbarui. |
+
+### Soal 3: Penanganan error server ke kolom form
+
+| Pengujian | Hasil |
+|---|---|
+| a. Kegiatan 9 karakter | Validasi menampilkan pesan **Kegiatan minimal 10 karakter**. |
+| b. Link commit tidak valid | Validasi menampilkan pesan **Link commit harus berupa URL yang valid**. |
+| c. Field tanpa kolom input | Berhasil. Error `lampiran.0.url: URL lampiran tidak valid` ditampilkan sebagai pesan umum di atas form karena field tersebut tidak memiliki kolom input. |
+| d. Backend mati | Berhasil. Ketika backend dimatikan, request POST menghasilkan **502 Bad Gateway**. Pesan kesalahan umum ditampilkan dan seluruh isi form tetap dipertahankan. |
+| e. Error 5xx dan 429 | Penanganan 5xx menampilkan pesan umum. Respons 429 pada endpoint refresh dikenali sebagai `RATE_LIMITED` dan menampilkan pesan bahwa terlalu banyak percobaan. |
+
+### Soal 4: Eksperimen jumlah render
+
+Pengujian dilakukan dengan memasang `console.log` pada `FormJurnal`, kemudian mengamati perubahan log melalui Console saat mengetik pada kolom kegiatan. Pengujian juga diperluas dengan mengamati render pada `JurnalSaya` dan `HalamanJurnal`. Aplikasi menggunakan React StrictMode dalam development sehingga render tambahan dapat terjadi. Eksperimen ini membantu mengamati render komponen dan memahami bahwa jumlah log saja tidak cukup untuk menyimpulkan bahwa nilai input dikelola menggunakan React state.
+
+### Soal 5: Form review dengan validasi kondisional
+
+Form review diubah menjadi satu form dengan pilihan status menggunakan `select`. Validasi menggunakan Zod dan React Hook Form. Catatan wajib diisi minimal 5 karakter ketika status **Sudah direview**, sedangkan ketika status **Kembalikan ke belum**, catatan boleh kosong. Error dari server ditangani menggunakan `terapkanErrorServer`, termasuk error `FORBIDDEN` yang ditampilkan sebagai pesan umum.
+
+| Pengujian | Hasil |
+|---|---|
+| Status Sudah direview, catatan kosong | Ditolak oleh validasi klien. Pesan wajib diisi muncul di bawah kolom catatan dan tidak ada request ke server. |
+| Catatan 4 karakter | Ditolak karena belum memenuhi minimal 5 karakter. |
+| Catatan 5 karakter | Berhasil. Request `PATCH /api/v1/jurnal/49/review` menghasilkan **200 OK** dan daftar jurnal diambil ulang. |
+| Status Kembalikan ke belum, catatan kosong | Berhasil. Request PATCH menghasilkan **200 OK**. |
+| Mengubah pilihan status | Berhasil. Label catatan berubah menjadi **(wajib)** saat status Sudah direview dan **(opsional)** saat status Kembalikan ke belum. |
+
+### Soal 6: Perbandingan DTO Backend, Zod Frontend, dan OpenAPI
+
+Perbandingan dilakukan pada `CreateJurnalDto`, `UpdateJurnalDto`, dan `ReviewJurnalDto` di backend dengan skema Zod frontend dan dokumentasi OpenAPI.
+
+| Field | DTO Backend | Zod Frontend | OpenAPI | Hasil |
+|---|---|---|---|---|
+| `kegiatan` saat membuat jurnal | Wajib, minimal 10 karakter | Minimal 10 karakter | Minimal 10 karakter | Sesuai |
+| `hambatan` saat membuat jurnal | Opsional, maksimal 200 karakter | Wajib berupa string, maksimal 200 karakter; boleh kosong | Opsional, maksimal 200 karakter | Ada perbedaan pada kewajiban field |
+| `linkCommit` | Opsional, URL valid | Wajib berupa string, URL HTTP/HTTPS atau kosong | Opsional, format URI | Perlu menyelaraskan kewajiban field dan aturan URL |
+| `lampiran` | Opsional, maksimal 5 item; URL wajib dan keterangan opsional maksimal 200 karakter | Belum ada validasi lampiran | Opsional, maksimal 5 item dengan item bertipe `Lampiran` | Zod belum mencakup validasi lampiran |
+| `kegiatan` saat mengubah jurnal | Opsional, minimal 10 dan maksimal 2000 karakter | Belum ada skema update yang diperiksa | Opsional, minimal 10 karakter | OpenAPI belum mencantumkan maksimal 2000 karakter |
+| `hambatan` saat mengubah jurnal | Opsional, maksimal 2000 karakter | Belum ada skema update yang diperiksa | Opsional, maksimal 2000 karakter | Sesuai |
+| `linkCommit` saat mengubah jurnal | Opsional, URL valid | Belum ada skema update yang diperiksa | Opsional, format URI | Perlu pemeriksaan kesesuaian aturan URL |
+| `statusReview` | Wajib, `belum` atau `sudah` | Wajib, `belum` atau `sudah` | Wajib, `belum` atau `sudah` | Sesuai |
+| `catatan` saat status `sudah` | Wajib, minimal 5 dan maksimal 2000 karakter | Wajib, minimal 5 dan maksimal 2000 karakter | Wajib, maksimal 2000 karakter | OpenAPI belum mencantumkan batas minimal 5 karakter |
+| `catatan` saat status `belum` | Opsional, tanpa aturan minimal panjang | Wajib berupa string, boleh kosong setelah di-trim | Opsional, minimal 5 karakter jika dikirim | Ada perbedaan aturan opsional dan panjang minimal |
+
+**Ketidakcocokan yang ditemukan:**
+
+1. Field `hambatan` dan `linkCommit` saat membuat jurnal bersifat opsional di DTO dan OpenAPI, sedangkan skema Zod mengharuskan keduanya berupa string. Zod memperbolehkan string kosong, tetapi field tetap harus tersedia.
+2. Validasi `linkCommit` belum sepenuhnya seragam. Zod membatasi protokol URL ke HTTP/HTTPS, sedangkan DTO menggunakan `IsUrl()` dan OpenAPI menggunakan format URI.
+3. DTO dan OpenAPI mendukung `lampiran`, tetapi skema Zod yang diperiksa belum mencakup validasi lampiran.
+4. OpenAPI pada `UpdateJurnalRequest` belum mencantumkan batas maksimal 2000 karakter untuk `kegiatan`.
+5. OpenAPI pada `ReviewJurnalRequest` belum mencantumkan batas minimal 5 karakter untuk `catatan` saat status `sudah`.
+6. Aturan `catatan` saat status `belum` belum seragam. DTO memperbolehkan catatan tidak dikirim dan tidak menetapkan minimal panjang, sedangkan Zod mengharuskan string dan OpenAPI menetapkan minimal 5 karakter jika dikirim.
+
+**Kesimpulan:**
+
+Aturan validasi utama seperti panjang minimal `kegiatan` saat membuat jurnal dan pilihan `statusReview` sudah sesuai. Namun, masih terdapat beberapa perbedaan pada field opsional, validasi URL, lampiran, serta aturan catatan review antara DTO backend, Zod frontend, dan OpenAPI. Perbedaan tersebut perlu diselaraskan agar validasi konsisten.
+
+**Hasil pengujian backend:**
+
+- Test Suites: 17 passed, 17 total.
+- Tests: 184 passed, 184 total.
+- Tidak ada test yang gagal.
+
+### Soal 7: Jawaban Tertulis
+
+Validasi di sisi klien berfungsi untuk memberikan kenyamanan kepada pengguna dengan menampilkan umpan balik secara cepat tanpa harus menunggu respons dari server. Namun, validasi klien tidak bisa dijadikan satu-satunya pengaman karena pengguna dapat melewatinya melalui DevTools atau mengirim request langsung menggunakan curl. Selain itu, aturan validasi di frontend dan backend bisa saja berbeda. Contoh validasi yang hanya dapat dipastikan oleh server adalah email yang sudah terdaftar, keberadaan dan kepemilikan jurnal, serta status token yang sudah dicabut. Pada aplikasi ini, error dari server ditangani menggunakan fungsi `terapkanErrorServer`, sehingga error validasi 422 ditampilkan pada kolom yang sesuai, sedangkan error lainnya seperti 403, 404, 500, dan gangguan jaringan ditampilkan sebagai pesan umum di atas form. Oleh karena itu, server tetap menjadi penentu akhir dalam proses validasi karena server memiliki akses terhadap data dan kondisi sebenarnya.
+
+### Keterbatasan
+
+- Aturan validasi masih didefinisikan secara terpisah di backend menggunakan DTO dan frontend menggunakan Zod, sehingga masih ada beberapa perbedaan aturan yang perlu diselaraskan.
+- Skema Zod jurnal belum mencakup validasi `lampiran` seperti yang tersedia pada DTO backend.
+- Form yang sudah dikerjakan menggunakan React Hook Form adalah form jurnal dan form review jurnal; form login belum menggunakan React Hook Form.
+- Jumlah render selama pengujian form masih menunjukkan beberapa kali render, sehingga pengamatan tersebut belum membuktikan bahwa seluruh proses input tidak memicu render ulang.
