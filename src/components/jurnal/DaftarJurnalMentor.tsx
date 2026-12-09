@@ -1,4 +1,3 @@
-
 import { Link } from "react-router";
 import type { Jurnal } from "../../api/types";
 import { formatTanggal } from "../../utils/format";
@@ -7,12 +6,10 @@ import styles from "../../pages/HalamanMentorJurnal.module.css";
 
 interface DaftarJurnalMentorProps {
   daftar: readonly Jurnal[];
-  onBerhasilReview: () => void;
 }
 
 export function DaftarJurnalMentor({
   daftar,
-  onBerhasilReview,
 }: DaftarJurnalMentorProps) {
   if (daftar.length === 0) {
     return (
@@ -71,11 +68,7 @@ export function DaftarJurnalMentor({
               </Link>
             </div>
 
-            <FormReview
-              jurnalId={jurnal.id}
-              statusSaatIni={jurnal.statusReview}
-              onBerhasil={onBerhasilReview}
-            />
+            <FormReview jurnal={jurnal} />
           </div>
         </article>
       ))}

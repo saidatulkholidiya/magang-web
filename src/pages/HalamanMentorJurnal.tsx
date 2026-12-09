@@ -1,4 +1,3 @@
-
 import { useSearchParams } from "react-router";
 import { adalahKode, keApiError } from "../api/errors";
 import { DaftarJurnalMentor } from "../components/jurnal/DaftarJurnalMentor";
@@ -95,10 +94,7 @@ export function HalamanMentorJurnal() {
 
       {query.status === "success" && (
         <>
-          <DaftarJurnalMentor
-            daftar={query.data.daftar}
-            onBerhasilReview={() => void query.refetch()}
-          />
+          <DaftarJurnalMentor daftar={query.data.daftar} />
 
           {query.data.meta.totalPages > 0 && (
             <nav

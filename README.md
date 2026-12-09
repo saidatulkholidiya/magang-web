@@ -1380,3 +1380,69 @@ Pemeriksaan akhir:
 
 - Menambah jurnal dan review masih memakai invalidasi/refetch manual, belum `useMutation` (Rabu).
 - Ketika pengambilan ulang di latar belakang gagal, tampilan beralih ke pesan error walau data lama masih ada di cache.
+
+## Minggu 21, Rabu: useMutation dan Invalidasi
+
+### Soal 1: mutation tambah
+
+Kode Minggu 19 yang tidak lagi diperlukan: pemanggilan fungsi `buatJurnal` secara langsung dari komponen. Sekarang proses tambah jurnal menggunakan custom hook `useBuatJurnal` dengan `useMutation`. Invalidasi daftar jurnal peserta dilakukan di dalam `onSuccess`.
+
+### Soal 2: tombol aman
+
+Hasil klik dua kali: hanya menghasilkan **1 request POST** dengan status `201` dan **1 jurnal baru**. Tombol dinonaktifkan selama proses penyimpanan agar pengguna tidak mengirim data berulang kali.
+
+### Soal 3: error mutation
+
+- Pesan yang tampil: pesan error ketika penambahan jurnal gagal.
+- Jumlah POST di Network: **1 request POST**, dengan status `502` ketika backend dimatikan.
+- Kenapa tidak diulang otomatis: mutation tidak otomatis diulang karena operasi penambahan data berisiko membuat data ganda jika permintaan pertama sebenarnya berhasil tetapi responsnya gagal diterima.
+
+### Soal 4: tingkat invalidasi
+
+| Kasus | Permintaan setelah sukses | Efek di layar |
+|---|---|---|
+| `["jurnal"]` | Query daftar dan detail yang cocok diinvalidasi. | Daftar jurnal diperbarui. Detail jurnal yang dibuka kembali menghasilkan GET baru. |
+| `["jurnal","saya"]` | Query daftar jurnal peserta diinvalidasi. | Daftar jurnal peserta diperbarui. Ketika detail dibuka kembali dalam pengujian, tidak ada GET baru di Network. |
+| Tanpa invalidasi | Tidak ada query yang diinvalidasi. | Jurnal baru belum terlihat di daftar sampai halaman dimuat ulang. |
+
+Pilihanku: `["jurnal","saya"]`, karena invalidasi hanya menyasar daftar jurnal peserta sehingga lebih spesifik dan tidak perlu menginvalidasi query detail.
+
+### Soal 5: mutation review
+
+- TypeScript menolak `"sudah"` tanpa catatan karena properti `catatan` wajib diberikan. Pengujian menunjukkan error ketika properti tersebut tidak disertakan.
+- Hasil di panel mentor dan detail: setelah review berhasil, daftar mentor dan detail jurnal diperbarui melalui invalidasi query.
+- Validasi catatan minimal 5 karakter berhasil diuji. Ketika dikirim dengan catatan terlalu pendek, server mengembalikan status `422` dengan pesan `Catatan minimal 5 karakter`.
+
+### Soal 6: callback
+
+Setelah berhasil menambah jurnal dari halaman `/jurnal?halaman=2`, pengguna diarahkan kembali ke `/jurnal` atau halaman pertama. Pada pengujian Slow 4G, setelah menekan Simpan Jurnal lalu berpindah ke Profil sebelum request selesai, pengguna tetap berada di Profil. Setelah membuka menu Jurnal kembali, jurnal baru sudah muncul.
+
+Invalidasi diletakkan di `useMutation` agar cache tetap diperbarui meskipun komponen sudah dilepas. Navigasi diletakkan pada callback pemanggilan `mutateAsync` agar pengguna tidak ditarik kembali ke halaman Jurnal setelah berpindah ke halaman lain.
+
+### Soal 7: optimistis
+
+- Sukses: perubahan status jurnal dilakukan secara optimistis pada cache detail dan disinkronkan kembali dengan data server.
+- Gagal dan rollback: ketika request PATCH diblokir, status langsung berubah menjadi `Belum direview`. Setelah request gagal, status kembali menjadi `Sudah direview` dan error ditampilkan.
+
+**Bukti pengujian Devtools**
+
+**1. Cache sebelum perubahan**
+
+![Cache sebelum perubahan](docs/screenshots/bukti-soal-7/cache-sebelum.png)
+
+**2. Cache sesudah perubahan optimistis**
+
+![Cache sesudah perubahan optimistis](docs/screenshots/bukti-soal-7/cache-sesudah-optimistis.png)
+
+**3. Cache sesudah rollback**
+
+![Cache sesudah rollback](docs/screenshots/bukti-soal-7/cache-sesudah-rollback.png)
+
+### Soal 8
+
+Query digunakan untuk mengambil data dari server dan hasilnya disimpan dalam cache, sedangkan mutation digunakan untuk mengubah data dan hanya berjalan ketika dipanggil. Mengambil daftar jurnal aman untuk diulang karena hanya membaca data dan tidak membuat perubahan baru di server. Menambah jurnal tidak boleh diulang otomatis karena dapat menyebabkan data yang sama tersimpan lebih dari satu kali jika permintaan pertama sebenarnya berhasil tetapi responsnya gagal diterima. Pembaruan optimistis kurang cocok untuk aksi yang sering ditolak server karena perubahan yang sudah terlihat di layar bisa harus dikembalikan melalui rollback. Pembaruan optimistis juga berisiko untuk aksi serius seperti pembayaran karena pengguna bisa melihat status berhasil padahal server belum mengonfirmasinya. Pembaruan optimistis lebih cocok untuk aksi sederhana yang kemungkinan besar berhasil, selama tersedia mekanisme rollback ketika permintaan gagal.
+
+### Keterbatasan hari ini
+
+- Form jurnal masih memakai state manual. Pada Kamis akan dipelajari React Hook Form dan Zod.
+- Saat pengambilan ulang di latar belakang gagal, tampilan belum secara khusus membedakan data lama yang masih tersedia dengan kegagalan mengambil data terbaru.

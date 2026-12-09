@@ -2,6 +2,8 @@
 import { Link, useParams } from "react-router";
 import { adalahKode, keApiError } from "../api/errors";
 import { kodeLaporan, pesanUntukPengguna } from "../api/pesan";
+import { useAuth } from "../components/auth/useAuth";
+import { AksiReviewDetail } from "../components/jurnal/AksiReviewDetail";
 import StatusBadge from "../components/jurnal/StatusBadge";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
@@ -12,6 +14,7 @@ import { Halaman404 } from "./Halaman404";
 
 function DetailJurnal({ id }: { id: number }) {
   const query = useJurnal(id);
+  const { auth } = useAuth();
 
   if (query.status === "pending") {
     return <p role="status">Memuat jurnal...</p>;
@@ -82,6 +85,11 @@ function DetailJurnal({ id }: { id: number }) {
           </a>
         </p>
       )}
+
+      {auth.status === "masuk" &&
+        auth.pengguna.role === "mentor" && (
+          <AksiReviewDetail jurnal={jurnal} />
+        )}
     </article>
   );
 }

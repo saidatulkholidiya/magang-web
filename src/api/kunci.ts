@@ -5,10 +5,14 @@ export const kunciJurnal = {
   saya: (halaman: number) =>
     ["jurnal", "saya", { halaman }] as const,
 
+  sayaSemua: ["jurnal", "saya"] as const,
+
   mentor: (filter: {
     halaman: number;
     statusReview?: "belum" | "sudah";
   }) => ["jurnal", "mentor", filter] as const,
+
+  mentorSemua: ["jurnal", "mentor"] as const,
 
   // Percobaan Soal 5: statusReview dihilangkan dari query key.
   // Akibatnya, filter belum dan sudah menggunakan cache yang sama.

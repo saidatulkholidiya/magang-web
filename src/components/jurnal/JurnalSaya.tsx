@@ -1,12 +1,12 @@
 
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { buatJurnal } from "../../api/jurnal";
-import { kunciJurnal } from "../../api/kunci";
+import { useNavigate } from "react-router";
 import { kodeLaporan, pesanUntukPengguna } from "../../api/pesan";
 import type { JurnalBaru } from "../../api/types";
 import {
   jurnalSayaOptions,
+  useBuatJurnal,
   useJurnalSaya,
 } from "../../hooks/jurnal";
 import { Alert } from "../ui/Alert";
@@ -26,7 +26,9 @@ interface JurnalSayaProps {
 
 export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const query = useJurnalSaya(halaman);
+  const buat = useBuatJurnal();
 
   // Prefetch halaman berikutnya
   const adaBerikutnya =
@@ -39,11 +41,8 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
   }, [adaBerikutnya, halaman, queryClient]);
 
   async function tambah(data: JurnalBaru): Promise<void> {
-    await buatJurnal(data);
-    onGantiHalaman(1);
-
-    await queryClient.invalidateQueries({
-      queryKey: kunciJurnal.semua,
+    await buat.mutateAsync(data, {
+      onSuccess: () => navigate("/jurnal"),
     });
   }
 
@@ -138,7 +137,17 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
 
   return (
     <section>
-      <FormJurnal onTambah={tambah} />
+      <FormJurnal
+        onTambah={tambah}
+        sedangMenyimpan={buat.isPending}
+      />
+
+      {buat.isError && (
+        <Alert tipe="bahaya">
+          <p>{pesanUntukPengguna(buat.error)}</p>
+        </Alert>
+      )}
+
       {isiDaftar()}
     </section>
   );

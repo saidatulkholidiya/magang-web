@@ -1,3 +1,4 @@
+
 import { useRef, useState } from "react";
 import type { ChangeEventHandler, FormEventHandler } from "react";
 import { adalahKode, keApiError } from "../../api/errors";
@@ -13,16 +14,19 @@ import styles from "./FormJurnal.module.css";
 
 interface FormJurnalProps {
   onTambah: (data: JurnalBaru) => Promise<void>;
+  sedangMenyimpan?: boolean;
 }
 
 type StatusKirim =
   | { status: "diam" }
-  | { status: "menyimpan" }
   | { status: "gagal"; pesan: string; umum: string[]; laporan: string | null };
 
 const NILAI_AWAL: FormJurnalState = { kegiatan: "", hambatan: "", linkCommit: "" };
 
-export function FormJurnal({ onTambah }: FormJurnalProps) {
+export function FormJurnal({
+  onTambah,
+  sedangMenyimpan = false,
+}: FormJurnalProps) {
   const [nilai, setNilai] = useState<FormJurnalState>(NILAI_AWAL);
   const [errors, setErrors] = useState<FormJurnalErrors>({});
   const [statusKirim, setStatusKirim] = useState<StatusKirim>({ status: "diam" });
@@ -46,21 +50,19 @@ export function FormJurnal({ onTambah }: FormJurnalProps) {
 
   const kirim: FormEventHandler<HTMLFormElement> = (e) => {
     e.preventDefault();
-    if (statusKirim.status === "menyimpan") return; // pagar kedua selain tombol nonaktif
+    if (sedangMenyimpan) return;
 
     const hasil = validasiFormJurnal(nilai);
-    //const hasil: FormJurnalErrors = {};
     setErrors(hasil);
+
     if (Object.keys(hasil).length > 0) {
       fokusKePertama(hasil);
       return;
     }
 
-    setStatusKirim({ status: "menyimpan" });
-
     onTambah({
       kegiatan: nilai.kegiatan.trim(),
-      hambatan: nilai.hambatan.trim() || undefined, // dihilangkan, bukan null: dokumen tidak menerima null
+      hambatan: nilai.hambatan.trim() || undefined,
       linkCommit: nilai.linkCommit.trim() || undefined,
     })
       .then(() => {
@@ -73,11 +75,22 @@ export function FormJurnal({ onTambah }: FormJurnalProps) {
           const { kolom, umum } = detailKeErrors(err.detail);
           setErrors(kolom);
           fokusKePertama(kolom);
-          setStatusKirim({ status: "gagal", pesan: pesanUntukPengguna(err), umum, laporan: kodeLaporan(err) });
+          setStatusKirim({
+            status: "gagal",
+            pesan: pesanUntukPengguna(err),
+            umum,
+            laporan: kodeLaporan(err),
+          });
           return;
         }
+
         const error = keApiError(err);
-        setStatusKirim({ status: "gagal", pesan: pesanUntukPengguna(error), umum: [], laporan: kodeLaporan(error) });
+        setStatusKirim({
+          status: "gagal",
+          pesan: pesanUntukPengguna(error),
+          umum: [],
+          laporan: kodeLaporan(error),
+        });
       });
   };
 
@@ -142,8 +155,8 @@ export function FormJurnal({ onTambah }: FormJurnalProps) {
         </Alert>
       )}
 
-      <Button type="submit" disabled={statusKirim.status === "menyimpan"}>
-        {statusKirim.status === "menyimpan" ? "Menyimpan..." : "Simpan Jurnal"}
+      <Button type="submit" disabled={sedangMenyimpan}>
+        {sedangMenyimpan ? "Menyimpan..." : "Simpan Jurnal"}
       </Button>
     </form>
   );

@@ -1,107 +1,141 @@
+
 import { useState } from "react";
-import { reviewJurnal } from "../../api/jurnal";
-import { keApiError } from "../../api/errors";
+import type { ChangeEventHandler } from "react";
+
+import { adalahKode, keApiError } from "../../api/errors";
 import type { ApiError } from "../../api/errors";
-import type { ReviewBaru } from "../../api/types";
-import { Alert } from "../ui/Alert";
+import { pesanUntukPengguna } from "../../api/pesan";
+import type { Jurnal } from "../../api/types";
+import { useReviewJurnal } from "../../hooks/jurnal";
+import type { ParamReview } from "../../hooks/jurnal";
 import { Button } from "../ui/Button";
 
 interface FormReviewProps {
-  jurnalId: number;
-  statusSaatIni: "belum" | "sudah";
-  onBerhasil: () => void;
+  jurnal: Jurnal;
 }
 
-export function FormReview({
-  jurnalId,
-  statusSaatIni,
-  onBerhasil,
-}: FormReviewProps) {
-  const [statusReview, setStatusReview] =
-    useState<"belum" | "sudah">(statusSaatIni);
+// Mengambil pesan 422 untuk satu kolom
+function pesanUntukKolom(
+  error: ApiError,
+  kolom: string,
+): string | undefined {
+  return error.detail?.find((d) => d.field === kolom)?.pesan;
+}
+
+export function FormReview({ jurnal }: FormReviewProps) {
+  const review = useReviewJurnal();
+
   const [catatan, setCatatan] = useState("");
-  const [error, setError] = useState<ApiError | null>(null);
-  const [pesanValidasi, setPesanValidasi] = useState("");
-  const [memuat, setMemuat] = useState(false);
+  const [pesanKolom, setPesanKolom] = useState<string | null>(null);
+  const [pesanUmum, setPesanUmum] = useState<string | null>(null);
 
-  async function kirimReview() {
-    setError(null);
-    setPesanValidasi("");
+  const idKolom = `catatan-${jurnal.id}`;
 
-    if (statusReview === "sudah" && catatan.trim().length < 5) {
-      setPesanValidasi(
-        "Catatan minimal 5 karakter jika jurnal dinyatakan sudah."
-      );
+  const ubah: ChangeEventHandler<HTMLTextAreaElement> = (e) => {
+    setCatatan(e.target.value);
+    setPesanKolom(null);
+  };
+
+  async function kirim(param: ParamReview) {
+    setPesanKolom(null);
+    setPesanUmum(null);
+
+    try {
+      await review.mutateAsync(param);
+      setCatatan("");
+    } catch (err) {
+      const error = keApiError(err);
+      const dariServer = pesanUntukKolom(error, "catatan");
+
+      if (dariServer !== undefined) {
+        setPesanKolom(dariServer);
+      } else if (adalahKode(error, "FORBIDDEN")) {
+        setPesanUmum("Kamu tidak berhak mereview jurnal ini.");
+      } else {
+        setPesanUmum(pesanUntukPengguna(error));
+      }
+    }
+  }
+
+  function tandaiSudah() {
+    if (catatan.trim().length < 5) {
+      setPesanKolom("Catatan minimal 5 karakter.");
       return;
     }
 
-    const data: ReviewBaru =
-      statusReview === "sudah"
-        ? { statusReview: "sudah", catatan: catatan.trim() }
-        : { statusReview: "belum", catatan: catatan.trim() || undefined };
+    void kirim({
+      id: jurnal.id,
+      statusReview: "sudah",
+      catatan: catatan.trim(),
+    });
+  }
 
-    setMemuat(true);
+  // Percobaan Soal 5: bypass validasi frontend untuk menguji respons 422.
+  // Sudah diuji dan dikembalikan ke validasi normal.
+  /*
+  function tandaiSudah() {
+    void kirim({
+      id: jurnal.id,
+      statusReview: "sudah",
+      catatan: catatan.trim(),
+    });
+  }
+  */
 
-    try {
-      await reviewJurnal(jurnalId, data);
-      setCatatan("");
-      onBerhasil();
-    } catch (err: unknown) {
-      setError(keApiError(err));
-    } finally {
-      setMemuat(false);
-    }
+  function kembalikan() {
+    void kirim({
+      id: jurnal.id,
+      statusReview: "belum",
+    });
+  }
+
+  if (jurnal.statusReview === "sudah") {
+    return (
+      <div>
+        {pesanUmum && <p role="alert">{pesanUmum}</p>}
+
+        <Button
+          ukuran="sm"
+          variant="secondary"
+          disabled={review.isPending}
+          onClick={kembalikan}
+        >
+          Kembalikan ke belum
+        </Button>
+      </div>
+    );
   }
 
   return (
     <div>
-      <h3>Review Jurnal</h3>
+      <label htmlFor={idKolom}>Catatan mentor</label>
 
-      {pesanValidasi && (
-        <Alert tipe="bahaya">{pesanValidasi}</Alert>
-      )}
-
-      {error && (
-        <Alert tipe="bahaya">
-          {error.kode === "VALIDATION_ERROR"
-            ? error.detail.map((item) => item.pesan).join(", ") || error.message
-            : error.kode === "FORBIDDEN"
-              ? "Kamu tidak memiliki akses untuk memberikan review."
-              : error.message}
-        </Alert>
-      )}
-
-      <label htmlFor={`status-review-${jurnalId}`}>
-        Status review
-      </label>
-      <select
-        id={`status-review-${jurnalId}`}
-        value={statusReview}
-        onChange={(event) =>
-          setStatusReview(event.target.value as "belum" | "sudah")
-        }
-      >
-        <option value="belum">Belum</option>
-        <option value="sudah">Sudah</option>
-      </select>
-
-      <label htmlFor={`catatan-review-${jurnalId}`}>
-        Catatan mentor
-      </label>
       <textarea
-        id={`catatan-review-${jurnalId}`}
+        id={idKolom}
         value={catatan}
-        onChange={(event) => setCatatan(event.target.value)}
-        placeholder="Tulis catatan review..."
-        rows={3}
+        onChange={ubah}
+        aria-invalid={pesanKolom !== null ? true : undefined}
+        aria-describedby={
+          pesanKolom !== null ? `${idKolom}-error` : undefined
+        }
       />
 
-      {statusReview === "sudah" && (
-        <small>Catatan minimal 5 karakter.</small>
+      {pesanKolom && (
+        <p id={`${idKolom}-error`} role="alert">
+          {pesanKolom}
+        </p>
       )}
 
-      <Button onClick={kirimReview} disabled={memuat}>
-        {memuat ? "Menyimpan..." : "Simpan Review"}
+      {pesanUmum && <p role="alert">{pesanUmum}</p>}
+
+      <Button
+        ukuran="sm"
+        disabled={review.isPending}
+        onClick={tandaiSudah}
+      >
+        {review.isPending
+          ? "Menyimpan..."
+          : "Tandai sudah direview"}
       </Button>
     </div>
   );
