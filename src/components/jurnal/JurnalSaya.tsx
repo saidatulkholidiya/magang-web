@@ -1,13 +1,12 @@
-
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router";
+import { Link } from "react-router";
 import { kodeLaporan, pesanUntukPengguna } from "../../api/pesan";
 import { jurnalSayaOptions, useJurnalSaya } from "../../hooks/jurnal";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
 import DaftarJurnal from "./DaftarJurnal";
-import { FormJurnal } from "./FormJurnal";
+//import { LencanaJurnal } from "./LencanaJurnal";
 
 // Hapus dan review belum terhubung ke API
 function tidakMelakukanApaApa() {
@@ -21,7 +20,6 @@ interface JurnalSayaProps {
 
 export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const query = useJurnalSaya(halaman);
 
   // Prefetch halaman berikutnya
@@ -36,7 +34,13 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
 
   function isiDaftar() {
     if (query.isPending && !query.data) {
-      return <p role="status">Memuat jurnal...</p>;
+      return (
+        <p role="status">
+          {query.fetchStatus === "paused"
+            ? "Menunggu koneksi..."
+            : "Memuat jurnal..."}
+        </p>
+      );
     }
 
     if (query.isError) {
@@ -74,12 +78,21 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
         );
       }
 
-      return <p>Belum ada jurnal. Tulis jurnal pertamamu!</p>;
+      return (
+        <p>
+          Belum ada jurnal.{" "}
+          <Link to="/jurnal/baru">Tulis jurnal pertamamu!</Link>
+        </p>
+      );
     }
 
     return (
       <>
-        {query.isFetching && (
+        {query.fetchStatus === "paused" && (
+          <p role="status">Menunggu koneksi...</p>
+        )}
+
+        {query.isFetching && query.fetchStatus !== "paused" && (
           <p role="status">Memperbarui...</p>
         )}
 
@@ -87,6 +100,7 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
           aria-busy={query.isPlaceholderData}
           style={{ opacity: query.isPlaceholderData ? 0.6 : 1 }}
         >
+          {/* <LencanaJurnal halaman={halaman} /> */}
           <DaftarJurnal
             jurnal={daftar}
             role="peserta"
@@ -123,10 +137,5 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
     );
   }
 
-  return (
-    <section>
-      <FormJurnal onSelesai={() => navigate("/jurnal")} />
-      {isiDaftar()}
-    </section>
-  );
+  return <section>{isiDaftar()}</section>;
 }

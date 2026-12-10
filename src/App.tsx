@@ -1,4 +1,3 @@
-
 import { Navigate, Route, Routes } from "react-router";
 
 import { LayoutAplikasi } from "./components/layout/LayoutAplikasi";
@@ -10,6 +9,7 @@ import { Halaman403 } from "./pages/Halaman403";
 import { Halaman404 } from "./pages/Halaman404";
 import { HalamanDetailJurnal } from "./pages/HalamanDetailJurnal";
 import { HalamanJurnal } from "./pages/HalamanJurnal";
+import { HalamanJurnalBaru } from "./pages/HalamanJurnalBaru";
 import { HalamanLogin } from "./pages/HalamanLogin";
 import { HalamanMentorJurnal } from "./pages/HalamanMentorJurnal";
 import { HalamanProfil } from "./pages/HalamanProfil";
@@ -27,6 +27,7 @@ export default function App() {
         <Route element={<LayoutAplikasi />}>
           <Route index element={<Navigate to="/jurnal" replace />} />
           <Route path="jurnal" element={<HalamanJurnal />} />
+          <Route path="jurnal/baru" element={<HalamanJurnalBaru />} />
           <Route path="jurnal/:id" element={<HalamanDetailJurnal />} />
           <Route
             path="jurnal/:id/lampiran/:nomor"

@@ -37,6 +37,21 @@ export const jurnalDetailOptions = (id: number | null) =>
         : ({ signal }) => ambilJurnal(id, signal),
   });
 
+// Konfigurasi query jurnal mentor
+export const jurnalMentorOptions = (filter: {
+  halaman: number;
+  statusReview?: "belum" | "sudah";
+}) =>
+  queryOptions({
+    queryKey: kunciJurnal.mentor(filter),
+    queryFn: ({ signal }) =>
+      ambilSemuaJurnal({
+        halaman: filter.halaman,
+        statusReview: filter.statusReview,
+        signal,
+      }),
+  });
+
 // Hook jurnal milik peserta
 export function useJurnalSaya(halaman: number) {
   return useQuery({
@@ -56,13 +71,7 @@ export function useJurnalMentor(filter: {
   statusReview?: "belum" | "sudah";
 }) {
   return useQuery({
-    queryKey: kunciJurnal.mentor(filter),
-    queryFn: ({ signal }) =>
-      ambilSemuaJurnal({
-        halaman: filter.halaman,
-        statusReview: filter.statusReview,
-        signal,
-      }),
+    ...jurnalMentorOptions(filter),
     placeholderData: keepPreviousData,
   });
 }
@@ -117,14 +126,14 @@ export function useReviewDetailOptimistis(id: number) {
 
   return useMutation({
     mutationFn: (body: ReviewBaru) =>
-    reviewJurnal(id, body),
+      reviewJurnal(id, body),
 
     // Eksperimen: memberi jeda 3 detik agar perubahan optimistis
     // terlihat sebelum request PATCH dikirim.
-   // mutationFn: async (body: ReviewBaru) => {
-    // await new Promise((resolve) => setTimeout(resolve, 3000));
-    // return reviewJurnal(id, body);
-    //},
+    // mutationFn: async (body: ReviewBaru) => {
+    //   await new Promise((resolve) => setTimeout(resolve, 3000));
+    //   return reviewJurnal(id, body);
+    // },
 
     onMutate: async (body) => {
       // 1. Batalkan query yang sedang berjalan

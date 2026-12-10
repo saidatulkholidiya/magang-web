@@ -1,3 +1,4 @@
+
 import {
   useCallback,
   useEffect,
@@ -81,7 +82,10 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const masuk = useCallback(
     async (email: string, password: string) => {
       const pengguna = await login(email, password);
+
+      // Membersihkan cache akun sebelumnya setelah login berhasil.
       queryClient.clear();
+
       setAuth({ status: "masuk", pengguna });
     },
     [queryClient]

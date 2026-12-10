@@ -1533,3 +1533,171 @@ Validasi di sisi klien berfungsi untuk memberikan kenyamanan kepada pengguna den
 - Skema Zod jurnal belum mencakup validasi `lampiran` seperti yang tersedia pada DTO backend.
 - Form yang sudah dikerjakan menggunakan React Hook Form adalah form jurnal dan form review jurnal; form login belum menggunakan React Hook Form.
 - Jumlah render selama pengujian form masih menunjukkan beberapa kali render, sehingga pengamatan tersebut belum membuktikan bahwa seluruh proses input tidak memicu render ulang.
+
+# Jurnal End-to-End (Minggu 21)
+
+## Jawaban soal Senin sampai Kamis
+
+Jawaban soal minggu ini ada di catatan harian di atas.
+
+---
+
+## Fitur
+
+| Peran | Rute | Fitur |
+|---|---|---|
+| Peserta | `/jurnal` | Daftar jurnal sendiri, halaman di URL (`?halaman=N`), mempertahankan data halaman sebelumnya, dan prefetch halaman berikutnya |
+| Peserta | `/jurnal/baru` | Form tulis jurnal menggunakan React Hook Form, Zod, dan mutation |
+| Peserta | `/jurnal/:id` | Detail jurnal, menangani ID tidak valid serta respons 404 dan 403 |
+| Mentor | `/mentor/jurnal` | Daftar semua jurnal, filter status dan halaman di URL, review per jurnal, serta prefetch halaman berikutnya |
+| Semua | `/profil` | Mengambil data profil dari `GET /me` |
+
+---
+
+## Arsitektur data
+
+### Siapa memegang apa
+
+| Jenis state | Contoh | Dipegang oleh |
+|---|---|---|
+| **Server state** | Daftar jurnal, detail jurnal, profil | TanStack Query (cache) |
+| **Client state** | Isi kolom form, nomor halaman, filter | React Hook Form dan URL |
+| **Status autentikasi** | Siapa yang login | `AuthProvider` (Context) |
+
+Aturan: data dari server tidak disalin ke `useState`. Komponen membaca data dari cache TanStack Query.
+
+### Kunci query
+
+Semua kunci query dikelola secara terpusat di `src/api/kunci.ts`.
+
+| Data | Bentuk kunci | Parameter |
+|---|---|---|
+| Jurnal milikku | `["jurnal", "saya", { halaman }]` | Halaman |
+| Jurnal semua (mentor) | `["jurnal", "mentor", { halaman, statusReview }]` | Halaman dan filter status |
+| Detail jurnal | `["jurnal", "detail", id]` | ID jurnal |
+| Profil | `["profil", "saya"]` | Tidak ada |
+
+Aturan: semua parameter yang memengaruhi hasil query harus menjadi bagian dari kunci query. Contohnya, halaman dan filter status mentor harus menghasilkan kunci yang berbeda.
+
+Kunci bersifat hierarkis sehingga beberapa query dapat diinvalidasi sekaligus, misalnya dengan prefix `["jurnal"]`.
+
+Opsi query dibagikan melalui `queryOptions`, yaitu `jurnalSayaOptions`, `jurnalMentorOptions`, `jurnalDetailOptions`, dan `profilOptions`. Dengan demikian, `useQuery` dan `prefetchQuery` menggunakan konfigurasi serta kunci yang konsisten.
+
+### Kebijakan cache
+
+| Pengaturan | Nilai | Alasan |
+|---|---|---|
+| `staleTime` | 30 detik | Mencegah permintaan berulang terlalu sering selama data masih dianggap segar. |
+| `gcTime` | 5 menit (bawaan) | Data yang tidak digunakan tetap disimpan sementara di cache. |
+| `retry` | Tidak mengulang 4xx, maksimal 2 kali untuk jaringan dan 5xx | Error validasi dan hak akses tidak akan selesai dengan mengulang permintaan. |
+| `placeholderData` | `keepPreviousData` pada daftar | Data halaman sebelumnya tetap tampil saat halaman baru dimuat. |
+| Prefetch | Halaman berikutnya | Mengambil data halaman berikutnya lebih awal agar navigasi terasa instan. |
+| Refetch saat fokus | Bawaan (aktif) | Data yang sudah basi dapat diperbarui ketika pengguna kembali ke tab. |
+
+### Prefetch pagination
+
+Prefetch diterapkan pada daftar jurnal peserta dan daftar jurnal mentor.
+
+- Daftar peserta menggunakan `jurnalSayaOptions` untuk mengambil halaman berikutnya.
+- Daftar mentor menggunakan `jurnalMentorOptions` dengan parameter halaman dan filter status yang sama.
+- Prefetch hanya dilakukan ketika halaman saat ini memiliki halaman berikutnya dan bukan sedang menampilkan placeholder.
+- Tombol Berikutnya dinonaktifkan ketika tidak ada halaman berikutnya atau data masih berupa placeholder.
+
+Hasil pengujian pada panel mentor:
+- Request halaman 2 muncul otomatis setelah halaman pertama selesai dimuat.
+- Setelah tombol Berikutnya diklik, halaman 2 dapat ditampilkan tanpa menunggu request baru.
+- Mengubah filter menjadi Belum direview mengambil data dengan kunci query yang berbeda.
+
+### Pemetaan mutation ke invalidasi
+
+| Mutation | Yang berubah | Yang diinvalidasi |
+|---|---|---|
+| `useBuatJurnal` | Daftar jurnal milik peserta | `kunciJurnal.sayaSemua` |
+| `useReviewJurnal` | Daftar mentor dan detail jurnal | `kunciJurnal.mentorSemua` dan `kunciJurnal.detail(id)` |
+| `useReviewDetailOptimistis` | Detail jurnal diperbarui langsung di cache | Rollback jika gagal, kemudian sinkronisasi ulang detail dan daftar mentor melalui `onSettled` |
+
+Callback pada `useMutation` mengurus data, seperti invalidasi cache. Callback pada pemanggilan mutation dapat mengurus tindakan antarmuka, seperti navigasi setelah berhasil.
+
+### Cache dan keamanan
+
+`queryClient.clear()` digunakan di `AuthProvider` ketika:
+- Pengguna login.
+- Pengguna logout.
+- Sesi autentikasi berakhir.
+
+Tujuannya agar data dari akun sebelumnya tidak tertinggal di cache ketika akun lain login pada komputer yang sama.
+
+### Pengecualian penggunaan `useEffect`
+
+Layar tidak menggunakan `useEffect` untuk mengambil data utama.
+
+Pengecualiannya:
+1. `AuthProvider` memulihkan sesi ketika aplikasi dibuka. Ini merupakan bagian dari proses autentikasi.
+2. `useEffect` melakukan prefetch halaman berikutnya. Prefetch hanya mengisi cache, bukan menggantikan pengambilan data utama melalui TanStack Query.
+
+---
+
+## Form dan penanganan error
+
+```text
+Form (React Hook Form + zodResolver)
+   |
+   | Validasi klien menggunakan skema Zod
+   v
+handleSubmit
+   |
+   v
+mutateAsync (useBuatJurnal / useReviewJurnal)
+   |
+   +-- Sukses
+   |     +-- Reset form
+   |     +-- Invalidasi cache
+   |     +-- Navigasi
+   |
+   +-- Gagal
+         |
+         v
+   terapkanErrorServer
+         |
+         +-- 422 VALIDATION_ERROR, field dikenal
+         |      -> Error ditampilkan di bawah kolom
+         |
+         +-- 422, field tidak dikenal
+         |      -> Pesan umum di atas form
+         |
+         +-- 403, 404, 5xx, atau jaringan
+                -> Pesan umum di atas form
+```
+
+Ketentuan form:
+- Isi form tidak direset ketika permintaan gagal agar pengguna dapat memperbaiki dan mengirim ulang data.
+- Kolom opsional yang kosong dikirim sebagai `undefined`, bukan `null`, karena API menolak `null`.
+- Validasi review menggunakan `superRefine`. Catatan wajib minimal 5 karakter ketika status review adalah `sudah`.
+- Validasi klien membantu pengguna, tetapi server tetap menjadi penentu akhir validitas data.
+
+---
+
+## Keputusan desain
+
+| Keputusan | Alasan |
+|---|---|
+| TanStack Query untuk server state | Mengelola cache, pembatalan, deduplikasi, retry, dan data basi. |
+| Kunci terpusat di `kunci.ts` | Menghindari ketidakcocokan kunci query. |
+| `queryOptions` | Konfigurasi query dapat digunakan ulang untuk query dan prefetch. |
+| `skipToken` untuk ID tidak valid | ID yang tidak valid tidak memicu request detail jurnal. |
+| `Register` untuk tipe error | Menetapkan `query.error` bertipe `ApiError`. |
+| Zod sebagai sumber aturan form | Aturan validasi dan tipe form berasal dari skema yang sama. |
+| `terapkanErrorServer` | Memusatkan pemetaan error server ke kolom atau pesan umum. |
+| Halaman dan filter di URL | Halaman dan filter dapat dibagikan melalui URL dan divalidasi sebelum digunakan. |
+| `keepPreviousData` | Menghindari tampilan kosong ketika berpindah halaman. |
+| Prefetch halaman berikutnya | Mengurangi waktu tunggu saat pengguna berpindah halaman. |
+
+---
+
+## Indikator koneksi
+
+Ketika browser tidak memiliki koneksi dan query berada pada status `paused`, antarmuka menampilkan:
+
+`Menunggu koneksi...`
+
+Indikator ditampilkan pada daftar jurnal peserta dan panel jurnal mentor, baik ketika query masih pending maupun ketika data sebelumnya masih tersedia.

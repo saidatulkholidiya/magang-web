@@ -1,18 +1,26 @@
+
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
+
 import { adalahKode, keApiError } from "../api/errors";
 import { DaftarJurnalMentor } from "../components/jurnal/DaftarJurnalMentor";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
-import { useJurnalMentor } from "../hooks/jurnal";
+import {
+  jurnalMentorOptions,
+  useJurnalMentor,
+} from "../hooks/jurnal";
 
 import styles from "./HalamanMentorJurnal.module.css";
 
 export function HalamanMentorJurnal() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
 
   const halaman = Math.max(
     1,
-    Number(searchParams.get("halaman")) || 1
+    Number(searchParams.get("halaman")) || 1,
   );
 
   const filter = searchParams.get("statusReview");
@@ -20,6 +28,21 @@ export function HalamanMentorJurnal() {
     filter === "belum" || filter === "sudah" ? filter : undefined;
 
   const query = useJurnalMentor({ halaman, statusReview });
+
+  // Prefetch halaman berikutnya setelah data halaman saat ini selesai dimuat
+  const adaBerikutnya =
+    !query.isPlaceholderData && query.data?.meta.hasNext;
+
+  useEffect(() => {
+    if (adaBerikutnya) {
+      void queryClient.prefetchQuery(
+        jurnalMentorOptions({
+          halaman: halaman + 1,
+          statusReview,
+        }),
+      );
+    }
+  }, [adaBerikutnya, halaman, statusReview, queryClient]);
 
   function ubahFilter(value: string) {
     const params = new URLSearchParams(searchParams);
@@ -74,8 +97,14 @@ export function HalamanMentorJurnal() {
 
       {query.status === "pending" && (
         <div className={styles.state}>
-          <span className={styles.spinner} />
-          <p>Memuat daftar jurnal...</p>
+          {query.fetchStatus === "paused" ? (
+            <p role="status">Menunggu koneksi...</p>
+          ) : (
+            <>
+              <span className={styles.spinner} />
+              <p role="status">Memuat daftar jurnal...</p>
+            </>
+          )}
         </div>
       )}
 
@@ -94,6 +123,14 @@ export function HalamanMentorJurnal() {
 
       {query.status === "success" && (
         <>
+          {query.fetchStatus === "paused" && (
+            <p role="status">Menunggu koneksi...</p>
+          )}
+
+          {query.isFetching && query.fetchStatus !== "paused" && (
+            <p role="status">Memperbarui...</p>
+          )}
+
           <DaftarJurnalMentor daftar={query.data.daftar} />
 
           {query.data.meta.totalPages > 0 && (
@@ -117,7 +154,7 @@ export function HalamanMentorJurnal() {
               <Button
                 variant="secondary"
                 disabled={
-                  halaman >= query.data.meta.totalPages ||
+                  !query.data.meta.hasNext ||
                   query.isPlaceholderData
                 }
                 onClick={() => ubahHalaman(halaman + 1)}

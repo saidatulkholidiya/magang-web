@@ -7,19 +7,14 @@ export const kunciJurnal = {
 
   sayaSemua: ["jurnal", "saya"] as const,
 
+  // Pada uji Soal 11, statusReview sengaja dihilangkan
+  // untuk membuktikan bahwa kedua filter bisa berbagi cache.
   mentor: (filter: {
     halaman: number;
     statusReview?: "belum" | "sudah";
   }) => ["jurnal", "mentor", filter] as const,
 
   mentorSemua: ["jurnal", "mentor"] as const,
-
-  // Percobaan Soal 5: statusReview dihilangkan dari query key.
-  // Akibatnya, filter belum dan sudah menggunakan cache yang sama.
-  // mentor: (filter: {
-  //   halaman: number;
-  //   statusReview?: "belum" | "sudah";
-  // }) => ["jurnal", "mentor", { halaman: filter.halaman }] as const,
 
   detail: (id: number | null) =>
     ["jurnal", "detail", id] as const,
