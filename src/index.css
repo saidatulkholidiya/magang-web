@@ -1,10 +1,26 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #2563eb;
+  --color-brand-dark: #1d4ed8;
+  --color-brand-50: #eff6ff;
+  --color-danger: #dc2626;
+  --color-danger-dark: #b91c1c;
+  --color-success: #16a34a;
+  --font-sans: system-ui, sans-serif;
+}
+
+/* Mode gelap untuk Tailwind */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Variabel CSS lama tetap dipertahankan */
 :root {
   --warna-utama: #2563eb;
   --warna-bahaya: #dc2626;
   --warna-sukses: #16a34a;
   --warna-teks: #1f2937;
   --warna-latar: #f9fafb;
-  --jari-jari: 8px;
+  --jari-radius: 8px;
 }
 
 body {

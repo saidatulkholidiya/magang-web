@@ -1701,3 +1701,33 @@ Ketika browser tidak memiliki koneksi dan query berada pada status `paused`, ant
 `Menunggu koneksi...`
 
 Indikator ditampilkan pada daftar jurnal peserta dan panel jurnal mentor, baik ketika query masih pending maupun ketika data sebelumnya masih tersedia.
+
+## Minggu 22, Senin: Tailwind v4: Setup, Token, dan Migrasi Tanpa Perang CSS
+
+### Setup
+- Versi: `tailwindcss` dan `tailwind-merge` (mengikuti versi yang tercatat di `package.json`).
+- Token di `@theme`: `brand`, `brand-dark`, `brand-50`, `danger`, `danger-dark`, `success`.
+- Efek Preflight yang kulihat: Sebagian besar halaman yang belum dimigrasi tampil lebih polos karena Preflight mereset beberapa gaya bawaan browser, seperti margin dan tampilan default elemen HTML.
+
+### Soal 2: Button
+- Varian dan ukuran: Terdapat tiga varian, yaitu `primary`, `secondary`, dan `danger`, serta dua ukuran, yaitu `sm` dan `md`.
+- Kenapa `className` ditaruh paling akhir di `cn()`: Agar class tambahan dari pemanggil dapat mengubah atau mengoverride class bawaan komponen. `tailwind-merge` membantu menghapus class Tailwind yang saling bertentangan.
+
+### Soal 3: perang CSS
+- Yang kulihat: Pada DevTools, class CSS Module tetap memiliki `background` kuning dan `padding: 8px 12px`, sedangkan utilitas Tailwind `bg-brand`, `px-10`, dan `py-6` tercoret.
+- Penjelasan (2 kalimat): CSS Module yang tidak berada dalam cascade layer memiliki prioritas lebih tinggi daripada utilitas Tailwind yang berada di dalam cascade layer. Akibatnya, aturan CSS Module tetap diterapkan meskipun elemen juga memiliki class Tailwind.
+
+### Soal 4: kelas dinamis
+- Hasil di dev dan di build: Pada development, class dinamis `bg-${warna}-600` muncul di Elements tetapi tidak memiliki aturan CSS sehingga warna merah tidak tampil. Pada production build, class tersebut juga tidak ditemukan dalam CSS hasil build.
+- Hasil `findstr` pada `dist/assets/*.css`: Untuk versi class dinamis, `findstr /C:"bg-red-600" dist\assets\*.css` tidak menemukan hasil. Setelah diganti menggunakan `Record` dengan nama class lengkap, `findstr` menemukan `.bg-red-600` dan aturan CSS-nya.
+- Pelajaran: Tailwind memindai kode sumber sebagai teks untuk menemukan nama class. Nama class yang dirangkai secara dinamis tidak dapat dideteksi, sehingga nama class harus ditulis secara utuh, misalnya menggunakan `Record<Varian, string>`.
+
+### Soal 5: Alert dan StatusBadge
+- Alert dimigrasikan dari CSS Module ke Tailwind dengan bantuan `cn()`. Varian `info`, `sukses`, dan `bahaya` tetap dipertahankan. Children dan aturan aksesibilitas `role` juga dipertahankan: `bahaya` menggunakan `alert`, sedangkan `info` dan `sukses` menggunakan `status`. Ditambahkan nilai default `info` dan prop `className` agar tampilannya dapat disesuaikan.
+- StatusBadge dimigrasikan dari CSS Module ke Tailwind dengan bantuan `cn()`. Tipe `StatusReview` dari backend tetap digunakan, yaitu `belum` dan `sudah`. Label `Belum direview` dan `Sudah direview`, serta `default export`, tetap dipertahankan. Warna kuning digunakan untuk status `belum` dan hijau untuk status `sudah`.
+- CSS Module `Alert.module.css` dan `StatusBadge.module.css` dihapus setelah migrasi.
+- Hasil pemeriksaan: `npm run lint` berhasil dengan 0 warning dan 0 error. `npm run build` berhasil.
+
+### Keterbatasan hari ini
+- Sebagian besar halaman masih memakai CSS Modules dan tampil polos karena Preflight.
+- `cx.ts` masih dipakai komponen yang belum dimigrasi.
