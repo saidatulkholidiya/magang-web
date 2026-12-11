@@ -1731,3 +1731,49 @@ Indikator ditampilkan pada daftar jurnal peserta dan panel jurnal mentor, baik k
 ### Keterbatasan hari ini
 - Sebagian besar halaman masih memakai CSS Modules dan tampil polos karena Preflight.
 - `cx.ts` masih dipakai komponen yang belum dimigrasi.
+
+## Minggu 22, Selasa: Layout Mobile-First dan AppShell
+
+### Soal 1: AppShell
+- Dipasang lewat: `LayoutAplikasi` (di dalam `RutePrivat`).
+- Menu: Jurnal, Profil, dan Panel Mentor (khusus mentor).
+- Perubahan dari contoh materi: `flex-wrap` pada header dan `tabIndex={-1}` pada `<main>`.
+- Menambahkan tautan aksesibilitas **Lompat ke konten**.
+- Navigasi menggunakan hamburger pada layar kecil dan berubah menjadi horizontal pada layar lebar.
+
+### Soal 2: Uji lebar layar
+
+| Lebar | Hasil |
+|---|---|
+| 360 px | Judul dan hamburger terlihat. Menu dapat dibuka dan ditutup. |
+| 767 px | Hamburger masih ditampilkan. |
+| 768 px | Navigasi horizontal ditampilkan dan hamburger disembunyikan. |
+| 1280 px | Navigasi horizontal tampil dan konten berada di tengah. |
+
+- Menu hamburger dapat dibuka dan ditutup.
+- Setelah tautan navigasi diklik, halaman berpindah dan menu tertutup.
+- `aria-expanded`: diatur `false` saat menu tertutup dan `true` saat menu terbuka. 
+
+### Soal 3: Urutan Tab
+- Layar lebar: Lompat ke konten → Jurnal → Profil → Keluar → elemen interaktif di dalam konten.
+- Ponsel (menu tertutup): Lompat ke konten → tombol hamburger → elemen interaktif di dalam konten. Tautan navigasi tidak menerima fokus saat menu terlipat.
+- Setelah menekan Enter pada tautan Lompat ke konten, URL berubah menjadi `/jurnal#konten`.
+- Hasil `document.activeElement.id` setelah Enter: `konten`.
+- Setelah menekan Tab lagi, fokus berpindah ke tombol **Tulis Jurnal Baru**.
+- Tautan Lompat ke konten berhasil menerima fokus keyboard dan memindahkan fokus ke `<main>`.
+
+### Soal 4: Pembesaran 200 persen
+- Halaman yang diperiksa: `/jurnal`, `/profil`, dan `/jurnal/baru`.
+- Pada zoom browser 200%: seluruh halaman tidak mengalami teks terpotong, elemen bertumpuk, atau kebutuhan scroll horizontal untuk membaca.
+- Menu hamburger tetap berfungsi.
+- Tombol tetap dapat diklik dan formulir tetap dapat diisi serta digunakan.
+- Pada ukuran huruf **Very large**: ketiga halaman juga tidak mengalami teks terpotong atau elemen bertumpuk, tidak memerlukan scroll horizontal untuk membaca, dan seluruh tombol serta formulir tetap berfungsi.
+- Masalah yang ditemukan: tidak ada masalah pada halaman yang diuji.
+
+### Soal 5: Aturan Layout
+1. **Lebar konten maksimum menggunakan `max-w-5xl` dengan `mx-auto px-4`.** Digunakan agar konten berada di tengah, tidak terlalu melebar pada layar besar, dan tetap memiliki jarak dari tepi layar pada ponsel.
+2. **Menggunakan pendekatan mobile-first dengan breakpoint `md:`.** Tampilan mobile menjadi gaya bawaan, sedangkan `md:` mengatur navigasi horizontal mulai lebar 768 px. Pada layar kecil, hamburger digunakan agar menu tidak memenuhi ruang header.
+
+### Keterbatasan Hari Ini
+- Halaman login, 403, dan 404 belum memakai AppShell dan belum memiliki `<main>` dari AppShell.
+- Beberapa halaman isi masih tampil polos dan belum dirapikan.
