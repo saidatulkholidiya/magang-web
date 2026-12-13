@@ -33,7 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 px-4 py-3">
-          <span className="font-semibold text-brand">
+          <span className="shrink-0 font-semibold text-brand">
             Jurnal Magang
           </span>
 

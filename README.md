@@ -1777,3 +1777,50 @@ Indikator ditampilkan pada daftar jurnal peserta dan panel jurnal mentor, baik k
 ### Keterbatasan Hari Ini
 - Halaman login, 403, dan 404 belum memakai AppShell dan belum memiliki `<main>` dari AppShell.
 - Beberapa halaman isi masih tampil polos dan belum dirapikan.
+
+## Minggu 22, Rabu: Filter, Urutan, dan Halaman di URL
+
+### Pemetaan parameter
+
+| URL | API |
+|---|---|
+| `?halaman` | `page` |
+| `?sort` | `sortBy` |
+| `?arah` | `order` |
+| `?status` | `statusReview` |
+| `?dari` | `from` |
+| `?sampai` | `to` |
+
+Nama parameter API hanya muncul di fungsi `keFilterApi`. Pada implementasi ini, parameter pengurutan di URL menggunakan `sort`, sedangkan API menggunakan `sortBy`.
+
+### Soal 2: Serangan URL
+
+| URL | Hasil | Permintaan di Network |
+|---|---|---|
+| `?urut=password&arah=sideways` | Nilai pengurutan tidak valid dikembalikan ke nilai bawaan. | `sortBy=createdAt&order=desc`, status 200. |
+| `?halaman=-5 / abc / 2.5 / 1e1` | Semua nilai halaman tidak valid dikembalikan ke halaman 1. | `page=1`, status 200. |
+| `?dari=2026-02-31 / bukan-tanggal` | Tanggal tidak valid diabaikan. | Parameter `from` tidak dikirim, status 200. |
+| `?dari` lebih besar dari `?sampai` | Nilai `dari` dipertahankan, sedangkan `sampai` diabaikan. | `from=2026-03-31`, tanpa `to`, status 200. |
+| `?status=admin` | Status tidak valid diabaikan. | Parameter `statusReview` tidak dikirim, status 200. |
+| `?status=belum&status=sudah` | Nilai pertama, yaitu `belum`, digunakan. | `statusReview=belum`, status 200. |
+
+### Soal 3: Reset halaman dan Back
+
+- Filter diubah di halaman 3: Halaman kembali ke halaman 1 ketika filter status atau pengurutan diubah.
+- Riwayat Back: Navigasi kembali melalui riwayat browser berfungsi dan menampilkan kondisi URL sebelumnya.
+- Kenapa tanggal memakai replace: Perubahan tanggal menggunakan `replace` agar perubahan setiap input tanggal tidak memenuhi riwayat browser dengan terlalu banyak entri.
+
+### Soal 4: Tautan bersama
+
+Berhasil diuji dengan menyalin URL yang berisi filter status, pengurutan, arah pengurutan, halaman, dan rentang tanggal ke tab baru. Tab baru menampilkan seluruh pilihan filter dan data yang sesuai dengan URL tersebut.
+
+### Soal 5: Hubungan dengan Minggu 21
+
+- **placeholderData:** Menggunakan `keepPreviousData` agar data halaman sebelumnya tetap ditampilkan ketika halaman baru dimuat. Tombol Berikutnya dinonaktifkan selama `isPlaceholderData`. Efek tabel meredup belum diterapkan pada pengujian terakhir.
+- **Prefetch:** Halaman berikutnya berhasil dimuat lebih awal. Ketika tombol Berikutnya diklik, halaman 2 dapat ditampilkan tanpa menunggu permintaan baru.
+- **Isi kunci query:** Kunci query memuat `page`, `limit`, `sortBy`, `order`, `statusReview`, `from`, dan `to`. Perubahan filter menghasilkan cache yang berbeda.
+
+### Keterbatasan hari ini
+
+- Tabel belum diganti kartu di layar sempit (besok).
+- Fungsi parameter belum punya test (minggu depan).

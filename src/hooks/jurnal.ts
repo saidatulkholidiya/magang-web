@@ -18,6 +18,7 @@ import {
 
 import { kunciJurnal } from "../api/kunci";
 import type { JurnalBaru, ReviewBaru } from "../api/types";
+import type { FilterApiJurnal } from "../lib/paramJurnal";
 
 // Konfigurasi query jurnal milik peserta
 export const jurnalSayaOptions = (halaman: number) =>
@@ -38,18 +39,11 @@ export const jurnalDetailOptions = (id: number | null) =>
   });
 
 // Konfigurasi query jurnal mentor
-export const jurnalMentorOptions = (filter: {
-  halaman: number;
-  statusReview?: "belum" | "sudah";
-}) =>
+export const jurnalMentorOptions = (filter: FilterApiJurnal) =>
   queryOptions({
     queryKey: kunciJurnal.mentor(filter),
     queryFn: ({ signal }) =>
-      ambilSemuaJurnal({
-        halaman: filter.halaman,
-        statusReview: filter.statusReview,
-        signal,
-      }),
+      ambilSemuaJurnal(filter, signal),
   });
 
 // Hook jurnal milik peserta
@@ -66,10 +60,7 @@ export function useJurnal(id: number | null) {
 }
 
 // Hook daftar jurnal mentor
-export function useJurnalMentor(filter: {
-  halaman: number;
-  statusReview?: "belum" | "sudah";
-}) {
+export function useJurnalMentor(filter: FilterApiJurnal) {
   return useQuery({
     ...jurnalMentorOptions(filter),
     placeholderData: keepPreviousData,

@@ -4,13 +4,19 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 
 import { adalahKode, keApiError } from "../api/errors";
-import { DaftarJurnalMentor } from "../components/jurnal/DaftarJurnalMentor";
+import { TabelJurnalMentor } from "../components/jurnal/TabelJurnalMentor";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
 import {
   jurnalMentorOptions,
   useJurnalMentor,
 } from "../hooks/jurnal";
+import {
+  bacaParamJurnal,
+  keFilterApi,
+  ubahParam,
+  type SortJurnal,
+} from "../lib/paramJurnal";
 
 import styles from "./HalamanMentorJurnal.module.css";
 
@@ -18,50 +24,88 @@ export function HalamanMentorJurnal() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
-  const halaman = Math.max(
-    1,
-    Number(searchParams.get("halaman")) || 1,
-  );
+  // Membaca seluruh parameter dari URL
+  const param = bacaParamJurnal(searchParams);
+  const filterApi = keFilterApi(param);
+const {
+  page,
+  limit,
+  sortBy,
+  order,
+  statusReview,
+  from,
+  to,
+} = filterApi;
 
-  const filter = searchParams.get("statusReview");
-  const statusReview =
-    filter === "belum" || filter === "sudah" ? filter : undefined;
+  // Mengambil jurnal sesuai filter URL
+  const query = useJurnalMentor(filterApi);
 
-  const query = useJurnalMentor({ halaman, statusReview });
-
-  // Prefetch halaman berikutnya setelah data halaman saat ini selesai dimuat
+  // Prefetch halaman berikutnya
   const adaBerikutnya =
     !query.isPlaceholderData && query.data?.meta.hasNext;
 
   useEffect(() => {
-    if (adaBerikutnya) {
-      void queryClient.prefetchQuery(
-        jurnalMentorOptions({
-          halaman: halaman + 1,
-          statusReview,
-        }),
-      );
-    }
-  }, [adaBerikutnya, halaman, statusReview, queryClient]);
+  if (adaBerikutnya) {
+    void queryClient.prefetchQuery(
+      jurnalMentorOptions({
+        page: page + 1,
+        limit,
+        sortBy,
+        order,
+        statusReview,
+        from,
+        to,
+      }),
+    );
+  }
+}, [
+  adaBerikutnya,
+  page,
+  limit,
+  sortBy,
+  order,
+  statusReview,
+  from,
+  to,
+  queryClient,
+]);
 
-  function ubahFilter(value: string) {
-    const params = new URLSearchParams(searchParams);
-
-    params.set("halaman", "1");
-
-    if (value === "belum" || value === "sudah") {
-      params.set("statusReview", value);
-    } else {
-      params.delete("statusReview");
-    }
-
-    setSearchParams(params);
+  // Mengubah filter dan kembali ke halaman pertama
+  function ubahFilter(
+    perubahan: {
+      status?: "belum" | "sudah";
+      dari?: string;
+      sampai?: string;
+    },
+  ) {
+    setSearchParams(
+      ubahParam(searchParams, perubahan, true),
+      { replace: true },
+    );
   }
 
+  // Mengubah halaman
   function ubahHalaman(nomor: number) {
-    const params = new URLSearchParams(searchParams);
-    params.set("halaman", String(nomor));
-    setSearchParams(params);
+    setSearchParams(
+      ubahParam(searchParams, { halaman: nomor }),
+    );
+  }
+
+  // Mengubah kolom dan arah pengurutan
+  function ubahUrutan(kolom: SortJurnal) {
+    const arah =
+      param.sort === kolom && param.arah === "desc"
+        ? "asc"
+        : "desc";
+
+    setSearchParams(
+      ubahParam(
+        searchParams,
+        { sort: kolom, arah },
+        true,
+      ),
+      { replace: true },
+    );
   }
 
   return (
@@ -85,13 +129,47 @@ export function HalamanMentorJurnal() {
           Filter status
           <select
             id="filter-review"
-            value={statusReview ?? "semua"}
-            onChange={(event) => ubahFilter(event.target.value)}
+            value={param.status ?? "semua"}
+            onChange={(event) =>
+              ubahFilter({
+                status:
+                  event.target.value === "belum" ||
+                  event.target.value === "sudah"
+                    ? event.target.value
+                    : undefined,
+              })
+            }
           >
             <option value="semua">Semua jurnal</option>
             <option value="belum">Belum direview</option>
             <option value="sudah">Sudah direview</option>
           </select>
+        </label>
+
+        <label htmlFor="filter-dari">
+          Dari tanggal
+          <input
+            id="filter-dari"
+            type="date"
+            value={param.dari ?? ""}
+            max={param.sampai}
+            onChange={(event) =>
+              ubahFilter({ dari: event.target.value || undefined })
+            }
+          />
+        </label>
+
+        <label htmlFor="filter-sampai">
+          Sampai tanggal
+          <input
+            id="filter-sampai"
+            type="date"
+            value={param.sampai ?? ""}
+            min={param.dari}
+            onChange={(event) =>
+              ubahFilter({ sampai: event.target.value || undefined })
+            }
+          />
         </label>
       </div>
 
@@ -115,6 +193,7 @@ export function HalamanMentorJurnal() {
               ? "Kamu tidak memiliki akses ke halaman mentor."
               : keApiError(query.error).message}
           </Alert>
+
           <Button onClick={() => void query.refetch()}>
             Coba lagi
           </Button>
@@ -131,7 +210,20 @@ export function HalamanMentorJurnal() {
             <p role="status">Memperbarui...</p>
           )}
 
-          <DaftarJurnalMentor daftar={query.data.daftar} />
+          <div
+  className={
+    query.isPlaceholderData
+      ? "opacity-50 transition-opacity duration-200"
+      : "opacity-100 transition-opacity duration-200"
+  }
+>
+  <TabelJurnalMentor
+    daftar={query.data.daftar}
+    sort={param.sort}
+    arah={param.arah}
+    onUrutkan={ubahUrutan}
+  />
+</div>
 
           {query.data.meta.totalPages > 0 && (
             <nav
@@ -140,8 +232,11 @@ export function HalamanMentorJurnal() {
             >
               <Button
                 variant="secondary"
-                disabled={halaman <= 1 || query.isPlaceholderData}
-                onClick={() => ubahHalaman(halaman - 1)}
+                disabled={
+                  param.halaman <= 1 ||
+                  query.isPlaceholderData
+                }
+                onClick={() => ubahHalaman(param.halaman - 1)}
               >
                 Sebelumnya
               </Button>
@@ -157,7 +252,7 @@ export function HalamanMentorJurnal() {
                   !query.data.meta.hasNext ||
                   query.isPlaceholderData
                 }
-                onClick={() => ubahHalaman(halaman + 1)}
+                onClick={() => ubahHalaman(param.halaman + 1)}
               >
                 Berikutnya
               </Button>

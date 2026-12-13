@@ -6,31 +6,32 @@ import type {
   JurnalResponse,
   ReviewBaru,
 } from "./types";
+import type { FilterApiJurnal } from "../lib/paramJurnal";
 
 interface OpsiDaftar {
   halaman?: number;
   signal?: AbortSignal;
 }
 
-interface OpsiDaftarMentor {
-  halaman?: number;
-  statusReview?: "belum" | "sudah";
-  signal?: AbortSignal;
-}
-
 export async function ambilJurnalSaya({ halaman, signal }: OpsiDaftar = {}) {
   // [EKSPERIMEN SOAL 5] Baris ini ditaruh di DALAM fungsi
-  await new Promise((selesai) => setTimeout(selesai, halaman === 1 ? 4000 : 300));
+  await new Promise((selesai) =>
+    setTimeout(selesai, halaman === 1 ? 4000 : 300),
+  );
 
   const body = await request<JurnalListResponse>("GET", "/me/jurnal", {
     query: { page: halaman, limit: 5 },
     signal,
   });
+
   return { daftar: body.data, meta: body.meta };
 }
 
 export async function buatJurnal(data: JurnalBaru) {
-  const body = await request<JurnalResponse>("POST", "/jurnal", { body: data });
+  const body = await request<JurnalResponse>("POST", "/jurnal", {
+    body: data,
+  });
+
   return body.data;
 }
 
@@ -39,22 +40,28 @@ export async function hapusJurnal(id: number): Promise<void> {
 }
 
 export async function ambilJurnal(id: number, signal?: AbortSignal) {
-  const body = await request<JurnalResponse>("GET", `/jurnal/${id}`, { signal });
+  const body = await request<JurnalResponse>("GET", `/jurnal/${id}`, {
+    signal,
+  });
+
   return body.data;
 }
 
 // Mengambil semua jurnal untuk halaman mentor
-export async function ambilSemuaJurnal({
-  halaman,
-  statusReview,
-  signal,
-}: OpsiDaftarMentor = {}) {
+export async function ambilSemuaJurnal(
+  filter: FilterApiJurnal,
+  signal?: AbortSignal,
+) {
+  const query: Record<string, string | number> = {};
+
+  for (const [kunci, nilai] of Object.entries(filter)) {
+    if (nilai !== undefined) {
+      query[kunci] = nilai;
+    }
+  }
+
   const body = await request<JurnalListResponse>("GET", "/jurnal", {
-    query: {
-      page: halaman,
-      limit: 10,
-      statusReview,
-    },
+    query,
     signal,
   });
 

@@ -1,4 +1,6 @@
 
+import type { FilterApiJurnal } from "../lib/paramJurnal";
+
 export const kunciJurnal = {
   semua: ["jurnal"] as const,
 
@@ -7,12 +9,8 @@ export const kunciJurnal = {
 
   sayaSemua: ["jurnal", "saya"] as const,
 
-  // Pada uji Soal 11, statusReview sengaja dihilangkan
-  // untuk membuktikan bahwa kedua filter bisa berbagi cache.
-  mentor: (filter: {
-    halaman: number;
-    statusReview?: "belum" | "sudah";
-  }) => ["jurnal", "mentor", filter] as const,
+  mentor: (filter: FilterApiJurnal) =>
+    ["jurnal", "mentor", filter] as const,
 
   mentorSemua: ["jurnal", "mentor"] as const,
 
