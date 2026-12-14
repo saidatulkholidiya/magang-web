@@ -2,25 +2,29 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { kodeLaporan, pesanUntukPengguna } from "../../api/pesan";
-import { jurnalSayaOptions, useJurnalSaya } from "../../hooks/jurnal";
+import {
+  jurnalSayaOptions,
+  useHapusJurnal,
+  useJurnalSaya,
+} from "../../hooks/jurnal";
 import { Alert } from "../ui/Alert";
 import { Button } from "../ui/Button";
+import { KartuSkeleton } from "../ui/KartuSkeleton";
+import { KeadaanKosong } from "../ui/KeadaanKosong";
 import DaftarJurnal from "./DaftarJurnal";
-//import { LencanaJurnal } from "./LencanaJurnal";
-
-// Hapus dan review belum terhubung ke API
-function tidakMelakukanApaApa() {
-  // sengaja kosong
-}
 
 interface JurnalSayaProps {
   halaman: number;
   onGantiHalaman: (halaman: number) => void;
 }
 
-export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
+export function JurnalSaya({
+  halaman,
+  onGantiHalaman,
+}: JurnalSayaProps) {
   const queryClient = useQueryClient();
   const query = useJurnalSaya(halaman);
+  const hapus = useHapusJurnal();
 
   // Prefetch halaman berikutnya
   const adaBerikutnya =
@@ -28,18 +32,30 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
 
   useEffect(() => {
     if (adaBerikutnya) {
-      void queryClient.prefetchQuery(jurnalSayaOptions(halaman + 1));
+      void queryClient.prefetchQuery(
+        jurnalSayaOptions(halaman + 1),
+      );
     }
   }, [adaBerikutnya, halaman, queryClient]);
 
   function isiDaftar() {
     if (query.isPending && !query.data) {
       return (
-        <p role="status">
-          {query.fetchStatus === "paused"
-            ? "Menunggu koneksi..."
-            : "Memuat jurnal..."}
-        </p>
+        <div>
+          <p role="status" className="sr-only">
+            {query.fetchStatus === "paused"
+              ? "Menunggu koneksi..."
+              : "Memuat jurnal..."}
+          </p>
+
+          {query.fetchStatus === "paused" && (
+            <p className="mb-3 text-sm text-slate-600">
+              Menunggu koneksi...
+            </p>
+          )}
+
+          <KartuSkeleton jumlah={5} />
+        </div>
       );
     }
 
@@ -69,20 +85,23 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
     if (daftar.length === 0) {
       if (halaman > 1) {
         return (
-          <div>
-            <p>Halaman {halaman} tidak ada.</p>
+          <KeadaanKosong judul={`Halaman ${halaman} tidak ada.`}>
             <Button ukuran="sm" onClick={() => onGantiHalaman(1)}>
               Ke halaman 1
             </Button>
-          </div>
+          </KeadaanKosong>
         );
       }
 
       return (
-        <p>
-          Belum ada jurnal.{" "}
-          <Link to="/jurnal/baru">Tulis jurnal pertamamu!</Link>
-        </p>
+        <KeadaanKosong judul="Belum ada jurnal">
+          <Link
+            to="/jurnal/baru"
+            className="font-medium text-brand hover:underline"
+          >
+            Tulis jurnal pertamamu!
+          </Link>
+        </KeadaanKosong>
       );
     }
 
@@ -100,17 +119,19 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
           aria-busy={query.isPlaceholderData}
           style={{ opacity: query.isPlaceholderData ? 0.6 : 1 }}
         >
-          {/* <LencanaJurnal halaman={halaman} /> */}
           <DaftarJurnal
             jurnal={daftar}
             role="peserta"
             pesanKosong="Belum ada jurnal."
-            onHapus={tidakMelakukanApaApa}
-            onUbahReview={tidakMelakukanApaApa}
+            onHapus={(id) => hapus.mutate(id)}
+            onUbahReview={() => undefined}
           />
         </div>
 
-        <nav aria-label="Halaman">
+        <nav
+          aria-label="Halaman"
+          className="mt-4 flex flex-wrap items-center gap-3"
+        >
           <Button
             ukuran="sm"
             variant="secondary"
@@ -121,7 +142,7 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
           </Button>
 
           <span>
-            {" "}Halaman {meta.page} dari {meta.totalPages}{" "}
+            Halaman {meta.page} dari {meta.totalPages}
           </span>
 
           <Button
@@ -137,5 +158,18 @@ export function JurnalSaya({ halaman, onGantiHalaman }: JurnalSayaProps) {
     );
   }
 
-  return <section>{isiDaftar()}</section>;
+  return (
+    <section>
+      {hapus.isError && (
+        <Alert tipe="bahaya">
+          <p>{pesanUntukPengguna(hapus.error)}</p>
+          {kodeLaporan(hapus.error) !== null && (
+            <p>{kodeLaporan(hapus.error)}</p>
+          )}
+        </Alert>
+      )}
+
+      {isiDaftar()}
+    </section>
+  );
 }

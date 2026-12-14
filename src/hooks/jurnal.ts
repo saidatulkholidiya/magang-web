@@ -1,4 +1,3 @@
-
 import {
   keepPreviousData,
   queryOptions,
@@ -13,6 +12,7 @@ import {
   ambilJurnalSaya,
   ambilSemuaJurnal,
   buatJurnal,
+  hapusJurnal,
   reviewJurnal,
 } from "../api/jurnal";
 
@@ -24,8 +24,7 @@ import type { FilterApiJurnal } from "../lib/paramJurnal";
 export const jurnalSayaOptions = (halaman: number) =>
   queryOptions({
     queryKey: kunciJurnal.saya(halaman),
-    queryFn: ({ signal }) =>
-      ambilJurnalSaya({ halaman, signal }),
+    queryFn: ({ signal }) => ambilJurnalSaya({ halaman, signal }),
   });
 
 // Konfigurasi query detail jurnal
@@ -42,8 +41,7 @@ export const jurnalDetailOptions = (id: number | null) =>
 export const jurnalMentorOptions = (filter: FilterApiJurnal) =>
   queryOptions({
     queryKey: kunciJurnal.mentor(filter),
-    queryFn: ({ signal }) =>
-      ambilSemuaJurnal(filter, signal),
+    queryFn: ({ signal }) => ambilSemuaJurnal(filter, signal),
   });
 
 // Hook jurnal milik peserta
@@ -67,7 +65,7 @@ export function useJurnalMentor(filter: FilterApiJurnal) {
   });
 }
 
-// Hook membuat jurnal dengan invalidasi daftar milik peserta
+// Hook membuat jurnal
 export function useBuatJurnal() {
   const queryClient = useQueryClient();
 
@@ -77,6 +75,31 @@ export function useBuatJurnal() {
       await queryClient.invalidateQueries({
         queryKey: kunciJurnal.sayaSemua,
       });
+    },
+  });
+}
+
+// Hook menghapus jurnal
+export function useHapusJurnal() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (id: number) => hapusJurnal(id),
+
+    onSuccess: async (_data, id) => {
+      queryClient.removeQueries({
+        queryKey: kunciJurnal.detail(id),
+        exact: true,
+      });
+
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: kunciJurnal.sayaSemua,
+        }),
+        queryClient.invalidateQueries({
+          queryKey: kunciJurnal.mentorSemua,
+        }),
+      ]);
     },
   });
 }
@@ -116,26 +139,15 @@ export function useReviewDetailOptimistis(id: number) {
   const opsi = jurnalDetailOptions(id);
 
   return useMutation({
-    mutationFn: (body: ReviewBaru) =>
-      reviewJurnal(id, body),
-
-    // Eksperimen: memberi jeda 3 detik agar perubahan optimistis
-    // terlihat sebelum request PATCH dikirim.
-    // mutationFn: async (body: ReviewBaru) => {
-    //   await new Promise((resolve) => setTimeout(resolve, 3000));
-    //   return reviewJurnal(id, body);
-    // },
+    mutationFn: (body: ReviewBaru) => reviewJurnal(id, body),
 
     onMutate: async (body) => {
-      // 1. Batalkan query yang sedang berjalan
       await queryClient.cancelQueries({
         queryKey: opsi.queryKey,
       });
 
-      // 2. Simpan data sebelumnya untuk rollback
       const sebelumnya = queryClient.getQueryData(opsi.queryKey);
 
-      // 3. Perbarui cache secara optimistis
       queryClient.setQueryData(opsi.queryKey, (lama) =>
         lama
           ? { ...lama, statusReview: body.statusReview }
@@ -145,7 +157,6 @@ export function useReviewDetailOptimistis(id: number) {
       return { sebelumnya };
     },
 
-    // 4. Jika gagal, kembalikan cache sebelumnya
     onError: (_error, _body, konteks) => {
       if (konteks) {
         queryClient.setQueryData(
@@ -155,7 +166,6 @@ export function useReviewDetailOptimistis(id: number) {
       }
     },
 
-    // 5. Sinkronkan kembali dengan server
     onSettled: async () => {
       await Promise.all([
         queryClient.invalidateQueries({

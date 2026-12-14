@@ -1824,3 +1824,104 @@ Berhasil diuji dengan menyalin URL yang berisi filter status, pengurutan, arah p
 
 - Tabel belum diganti kartu di layar sempit (besok).
 - Fungsi parameter belum punya test (minggu depan).
+
+## Minggu 22, Kamis: Skeleton, Keadaan Kosong, dan Kartu Responsif
+
+### Soal 1: Membuat Komponen
+
+Komponen yang dibuat:
+
+- **BarisSkeleton:** Placeholder berbentuk baris ketika data sedang dimuat.
+- **KartuSkeleton:** Placeholder berbentuk kartu untuk tampilan mobile.
+- **KeadaanKosong:** Menampilkan pesan ketika tidak ada data yang dapat ditampilkan.
+- **SkeletonJurnalMentor:** Menampilkan placeholder saat daftar jurnal mentor sedang dimuat.
+- **StatusBadge:** Menampilkan status review menggunakan warna dan teks agar status tidak hanya dibedakan berdasarkan warna.
+
+Skeleton menggunakan `aria-hidden` karena hanya berfungsi sebagai tampilan visual dan tidak perlu dibacakan oleh pembaca layar. Informasi loading disediakan melalui teks `sr-only` agar tetap dapat diketahui oleh pengguna pembaca layar.
+
+### Soal 2: Pengujian Loading, Offline, dan Error
+
+1. **Slow 4G**
+
+   Saat jaringan diatur ke Slow 4G, skeleton tampil selama data jurnal dimuat. Setelah data diterima, skeleton digantikan dengan daftar jurnal.
+
+2. **Offline**
+
+   Saat koneksi internet dimatikan, halaman menampilkan pesan "Menunggu koneksi...". Permintaan berada dalam keadaan paused, bukan error, karena TanStack Query menunggu koneksi kembali.
+
+3. **Error jaringan**
+
+   Backend dihentikan menggunakan perintah `taskkill /PID 27364 /F`. Setelah mencoba berpindah halaman jurnal, muncul pesan "Respons server tidak dikenali" dan respons `502 Bad Gateway`. Keadaan error menampilkan pesan kesalahan dan tombol **Coba lagi**.
+
+### Soal 3: Pengujian Empat Keadaan
+
+| Keadaan | Pengujian | Hasil |
+|---|---|---|
+| Loading | Mengatur jaringan ke Slow 4G dan memuat ulang halaman. | Skeleton tampil selama data dimuat. |
+| Error | Mematikan backend dan mencoba mengambil data jurnal. | Pesan kesalahan dan tombol Coba lagi tampil. |
+| Kosong karena filter | Menggunakan filter yang tidak menghasilkan jurnal. | Pesan bahwa tidak ada jurnal yang cocok ditampilkan. |
+| Kosong total | Menguji tampilan ketika akun tidak memiliki jurnal. | Pesan bahwa belum ada jurnal ditampilkan. |
+
+Dua keadaan kosong dibedakan karena penyebabnya berbeda. Kosong karena filter berarti jurnal tidak sesuai dengan filter yang dipilih, sedangkan kosong total berarti belum ada jurnal yang tersedia.
+
+**Dokumentasi screenshot:**
+
+![Pengujian loading](docs/screenshots/soal-3-loading.png)
+
+![Pengujian error](docs/screenshots/soal-3-error.png)
+
+![Keadaan kosong karena filter](docs/screenshots/soal-3-kosong-filter.png)
+
+![Keadaan kosong total](docs/screenshots/soal-3-kosong-total.png)
+
+### Soal 4: Kartu Responsif dan Aksesibilitas
+
+Pengujian dilakukan menggunakan Device Toolbar dengan zoom 100%.
+
+| Ukuran layar | Hasil |
+|---|---|
+| 360 × 800 px | Kartu jurnal tampil, tabel disembunyikan, dan tidak ada scroll horizontal. |
+| 1280 × 800 px | Tabel jurnal tampil, sedangkan kartu mobile disembunyikan. |
+
+Informasi jurnal seperti kegiatan, tanggal, peserta, status, detail, dan form review tersedia pada tampilan yang sesuai dengan ukuran layar.
+
+**Pemeriksaan aksesibilitas:**
+
+- Accessibility Tree DevTools digunakan untuk memeriksa elemen yang tampil pada ukuran mobile dan desktop.
+- Pada tampilan 360 px, kartu ditampilkan; pada 1280 px, tabel ditampilkan.
+- Narrator dicoba untuk memeriksa pengumuman pembaca layar. Saat menelusuri elemen jurnal, navigasi terhenti pada kalender, sehingga pemeriksaan dilanjutkan menggunakan Accessibility Tree.
+- Skeleton disembunyikan dari pembaca layar menggunakan `aria-hidden`, sedangkan informasi loading disediakan melalui teks `sr-only`.
+- `useId()` digunakan pada form review agar ID setiap form unik dan hubungan label dengan input tetap terjaga.
+
+**Dokumentasi screenshot:**
+
+![Tampilan mobile 360 px](docs/screenshots/soal-4-mobile-360.png)
+
+![Tampilan desktop 1280 px](docs/screenshots/soal-4-desktop-1280.png)
+
+![Accessibility Tree mobile](docs/screenshots/soal-4-accessibility-tree-mobile.png)
+
+![Accessibility Tree desktop](docs/screenshots/soal-4-accessibility-tree-desktop.png)
+
+### Keterbatasan
+
+- Kartu jurnal pada tampilan mobile belum memiliki kontrol pengurutan.
+- Halaman lain belum seluruhnya menggunakan skeleton dan keadaan kosong.
+
+### Kesimpulan
+
+Komponen skeleton, keadaan kosong, status badge, dan tampilan kartu responsif telah diterapkan pada halaman jurnal. Pengujian dilakukan pada kondisi loading, offline, error, data kosong, serta ukuran layar mobile dan desktop. Pemeriksaan aksesibilitas dilakukan menggunakan Accessibility Tree dan percobaan Narrator.
+
+### Soal 5: Menambahkan Status Baru
+
+Percobaan dilakukan dengan menambahkan status `revisi` pada tipe `statusReview` di `src/api/schema.d.ts`.
+
+Hasil pengujian:
+
+1. TypeScript menghasilkan error **TS2741** pada `src/components/jurnal/StatusBadge.tsx` baris 4.
+2. Error terjadi karena `GAYA_STATUS` menggunakan `Record<StatusReview, string>`, tetapi belum memiliki properti `revisi`.
+3. Penambahan `revisi` pada `STATUS_FILTER` di `src/lib/paramJurnal.ts` tidak menghasilkan error tambahan karena daftar tersebut belum terhubung langsung dengan tipe `StatusReview`.
+4. Perubahan sementara pada kedua file dikembalikan menggunakan `git restore`.
+5. Pemeriksaan akhir menggunakan `npx tsc -b` berhasil tanpa error.
+
+**Kesimpulan:** TypeScript membantu mendeteksi pemetaan status yang belum lengkap ketika tipe API mendapatkan status baru. Penggunaan `Record<StatusReview, string>` memastikan setiap status memiliki pemetaan yang sesuai.

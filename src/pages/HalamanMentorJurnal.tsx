@@ -5,8 +5,10 @@ import { useSearchParams } from "react-router";
 
 import { adalahKode, keApiError } from "../api/errors";
 import { TabelJurnalMentor } from "../components/jurnal/TabelJurnalMentor";
+import { SkeletonJurnalMentor } from "../components/jurnal/SkeletonJurnalMentor";
 import { Alert } from "../components/ui/Alert";
 import { Button } from "../components/ui/Button";
+import { KeadaanKosong } from "../components/ui/KeadaanKosong";
 import {
   jurnalMentorOptions,
   useJurnalMentor,
@@ -27,48 +29,54 @@ export function HalamanMentorJurnal() {
   // Membaca seluruh parameter dari URL
   const param = bacaParamJurnal(searchParams);
   const filterApi = keFilterApi(param);
-const {
-  page,
-  limit,
-  sortBy,
-  order,
-  statusReview,
-  from,
-  to,
-} = filterApi;
+
+  const {
+    page,
+    limit,
+    sortBy,
+    order,
+    statusReview,
+    from,
+    to,
+  } = filterApi;
 
   // Mengambil jurnal sesuai filter URL
   const query = useJurnalMentor(filterApi);
+
+  // Memeriksa apakah filter status atau tanggal sedang aktif
+  const adaFilter = Boolean(
+    param.status || param.dari || param.sampai,
+  );
 
   // Prefetch halaman berikutnya
   const adaBerikutnya =
     !query.isPlaceholderData && query.data?.meta.hasNext;
 
   useEffect(() => {
-  if (adaBerikutnya) {
-    void queryClient.prefetchQuery(
-      jurnalMentorOptions({
-        page: page + 1,
-        limit,
-        sortBy,
-        order,
-        statusReview,
-        from,
-        to,
-      }),
-    );
-  }
-}, [
-  adaBerikutnya,
-  page,
-  limit,
-  sortBy,
-  order,
-  statusReview,
-  from,
-  to,
-  queryClient,
-]);
+    if (adaBerikutnya) {
+      void queryClient.prefetchQuery(
+        jurnalMentorOptions({
+          page: page + 1,
+          limit,
+          sortBy,
+          order,
+          statusReview,
+          from,
+          to,
+        }),
+      );
+    }
+  }, [
+    adaBerikutnya,
+    page,
+    limit,
+    sortBy,
+    order,
+    statusReview,
+    from,
+    to,
+    queryClient,
+  ]);
 
   // Mengubah filter dan kembali ke halaman pertama
   function ubahFilter(
@@ -80,6 +88,22 @@ const {
   ) {
     setSearchParams(
       ubahParam(searchParams, perubahan, true),
+      { replace: true },
+    );
+  }
+
+  // Menghapus filter status dan tanggal tanpa mengubah urutan
+  function hapusFilter() {
+    setSearchParams(
+      ubahParam(
+        searchParams,
+        {
+          status: undefined,
+          dari: undefined,
+          sampai: undefined,
+        },
+        true,
+      ),
       { replace: true },
     );
   }
@@ -173,20 +197,25 @@ const {
         </label>
       </div>
 
-      {query.status === "pending" && (
+      {query.isPending && (
         <div className={styles.state}>
-          {query.fetchStatus === "paused" ? (
-            <p role="status">Menunggu koneksi...</p>
-          ) : (
-            <>
-              <span className={styles.spinner} />
-              <p role="status">Memuat daftar jurnal...</p>
-            </>
+          <p role="status" className="sr-only">
+            {query.fetchStatus === "paused"
+              ? "Menunggu koneksi..."
+              : "Memuat daftar jurnal..."}
+          </p>
+
+          {query.fetchStatus === "paused" && (
+            <p className="mb-3 text-sm text-slate-600">
+              Menunggu koneksi...
+            </p>
           )}
+
+          <SkeletonJurnalMentor />
         </div>
       )}
 
-      {query.status === "error" && (
+      {query.isError && (
         <div className={styles.state}>
           <Alert tipe="bahaya">
             {adalahKode(query.error, "FORBIDDEN")
@@ -200,7 +229,7 @@ const {
         </div>
       )}
 
-      {query.status === "success" && (
+      {query.isSuccess && (
         <>
           {query.fetchStatus === "paused" && (
             <p role="status">Menunggu koneksi...</p>
@@ -211,19 +240,31 @@ const {
           )}
 
           <div
-  className={
-    query.isPlaceholderData
-      ? "opacity-50 transition-opacity duration-200"
-      : "opacity-100 transition-opacity duration-200"
-  }
->
-  <TabelJurnalMentor
-    daftar={query.data.daftar}
-    sort={param.sort}
-    arah={param.arah}
-    onUrutkan={ubahUrutan}
-  />
-</div>
+            aria-busy={query.isPlaceholderData}
+            className={
+              query.isPlaceholderData
+                ? "opacity-50 transition-opacity duration-200"
+                : "opacity-100 transition-opacity duration-200"
+            }
+          >
+            {query.data.daftar.length === 0 && adaFilter ? (
+              <KeadaanKosong judul="Tidak ada jurnal yang cocok.">
+                <Button
+                  variant="secondary"
+                  onClick={hapusFilter}
+                >
+                  Hapus filter
+                </Button>
+              </KeadaanKosong>
+            ) : (
+              <TabelJurnalMentor
+                daftar={query.data.daftar}
+                sort={param.sort}
+                arah={param.arah}
+                onUrutkan={ubahUrutan}
+              />
+            )}
+          </div>
 
           {query.data.meta.totalPages > 0 && (
             <nav
