@@ -1925,3 +1925,89 @@ Hasil pengujian:
 5. Pemeriksaan akhir menggunakan `npx tsc -b` berhasil tanpa error.
 
 **Kesimpulan:** TypeScript membantu mendeteksi pemetaan status yang belum lengkap ketika tipe API mendapatkan status baru. Penggunaan `Record<StatusReview, string>` memastikan setiap status memiliki pemetaan yang sesuai.
+
+## Minggu 22, Jumat: Mode Gelap dan Audit Aksesibilitas
+
+### Mode gelap
+- Skrip di `index.html` menentukan tema sebelum React berjalan. Pengujian dengan Slow 4G menunjukkan latar sudah gelap sejak dokumen mulai ditampilkan, tanpa kedipan putih sebelum berubah gelap.
+- Tersedia tiga pilihan tema: terang, gelap, dan ikuti sistem. Pilihan disimpan di `localStorage` menggunakan kunci `tema` dengan nilai `terang`, `gelap`, atau `sistem`. Data tema bukan data sensitif.
+- Pasangan warna gelap yang dipilih menggunakan latar `slate-900` (`#0f172a`), permukaan `slate-800` (`#1e293b`), border `slate-700` (`#334155`), teks utama `slate-100` (`#f1f5f9`), dan teks sekunder `slate-400` (`#94a3b8`). Warna biru digunakan untuk tombol utama, tautan, dan fokus agar elemen interaktif mudah dikenali serta teks tetap terbaca.
+- Tema tetap tersimpan setelah halaman dimuat ulang dan tab dibuka kembali.
+- Pilihan ikuti sistem berhasil mengikuti perubahan preferensi warna perangkat tanpa memuat ulang halaman.
+- Mode terang dan gelap sudah diperiksa pada halaman login, jurnal, form jurnal, kartu jurnal, profil, dan panel mentor.
+
+### Audit tiga lapis
+| Lapis | Yang diperiksa | Hasil |
+|---|---|---|
+| Keyboard | Semua halaman | Lulus. Semua tombol dapat dijangkau dan dioperasikan dengan keyboard, cincin fokus terlihat, tidak ada jebakan fokus, dan urutan Tab mengikuti tampilan. |
+| Lighthouse (sebelum, sesudah) | Per halaman | Audit dilakukan pada halaman yang diuji. |
+| axe | Per halaman dan keadaan | Audit dilakukan pada halaman dan keadaan yang diuji. |
+| 320 px dan zoom 200 persen | Semua halaman | Lulus. Tampilan diperiksa tanpa konten terpotong atau bertumpuk. |
+| Pembaca layar | Panel mentor | Lulus. Panel mentor diperiksa menggunakan pembaca layar. |
+| Kontras (terang, gelap) | Elemen kunci | Lulus. Judul, teks sekunder, tautan biru, badge, tombol sekunder, dan pesan error diperiksa pada kedua tema. |
+
+### Temuan dan perbaikan
+| Temuan | Halaman | Tingkat | Perbaikan |
+|---|---|---|---|
+| Latar halaman berisiko tampil putih sebelum tema gelap diterapkan | Semua halaman | Sedang | Menambahkan skrip penentuan tema di `index.html` sebelum React berjalan dan aturan latar awal. |
+| Beberapa bagian masih menggunakan latar terang ketika mode gelap aktif | `/jurnal` dan halaman terkait | Sedang | Menambahkan pasangan warna gelap pada komponen dan CSS Module. |
+| Tampilan awal mode gelap perlu dipastikan sebelum aplikasi selesai dimuat | Semua halaman | Sedang | Menguji dengan Slow 4G dan memastikan latar sudah gelap sejak dokumen mulai ditampilkan. |
+
+### Pemeriksaan build produksi
+- `npm run build` berhasil. TypeScript dan Vite selesai tanpa error dengan 239 modul berhasil diproses.
+- `npm run preview` berhasil dijalankan pada `http://localhost:4173/`.
+- Tampilan produksi diperiksa dalam mode terang dan gelap. Form, filter, tabel, kartu, dan gaya halaman tetap berfungsi dan tampil dengan benar.
+- Pencarian kelas Tailwind dinamis menggunakan regex `(bg|text|border|ring|dark:bg|dark:text)-\$\{` tidak menemukan hasil.
+- Pemeriksaan CSS hasil build menggunakan `findstr /C:"dark" dist\assets\*.css` menemukan aturan `.dark`, termasuk untuk halaman jurnal, form, dan panel mentor.
+
+### Keterbatasan
+- Pengujian otomatis dan manual membantu menemukan masalah aksesibilitas, tetapi tidak menjamin seluruh kemungkinan masalah dapat terdeteksi.
+- Skor Lighthouse 100 bukan bukti bahwa aplikasi sepenuhnya aksesibel. Pengujian dengan keyboard, pembaca layar, berbagai ukuran layar, dan pemeriksaan kontras tetap diperlukan.
+
+## Minggu 23, Senin: Vitest dan Tes Fungsi Murni
+
+### Setup
+- Pustaka yang dipasang: `vitest`, `jsdom`, `@testing-library/react`, `@testing-library/dom`, `@testing-library/jest-dom`, `@testing-library/user-event`, dan `msw` (MSW digunakan mulai Selasa).
+- `src/test/setup.ts`: membersihkan DOM dan `localStorage` setelah setiap tes serta menyediakan mock `matchMedia` jika belum tersedia.
+- Konfigurasi Vitest menggunakan lingkungan `jsdom` dan file `setup.ts` sebagai persiapan pengujian.
+- Perintah pengujian:
+  - `npm run test`: menjalankan Vitest dalam mode watch.
+  - `npm run test:run`: menjalankan seluruh tes satu kali untuk pemeriksaan seperti CI.
+
+### Soal 2: Tes `paramJurnal`
+- File pengujian: `src/lib/paramJurnal.test.ts`.
+- Jumlah tes awal: **27 tes, semuanya lulus**.
+- Pengujian mencakup nilai bawaan URL, validasi halaman, whitelist kolom urut dan arah, status review, parameter ganda, validasi tanggal, rentang tanggal terbalik, perubahan parameter URL, dan penerjemahan parameter URL ke API.
+- Perbedaan dari contoh materi:
+  - Status review menggunakan nilai `belum` dan `sudah`.
+  - Ukuran halaman menggunakan konstanta `UKURAN_HALAMAN` yang bernilai 10.
+  - Jika rentang tanggal terbalik, batas akhir (`sampai`) diabaikan, sedangkan batas awal (`dari`) tetap digunakan.
+
+### Soal 3: Perusakan Kode
+Pengujian mutasi dilakukan dengan mengubah kode sumber sementara, menjalankan tes, kemudian mengembalikan kode ke kondisi semula.
+
+| Perusakan | Tes yang gagal | Tes tambahan |
+|---|---|---|
+| Mengubah nilai bawaan `sort` dari `createdAt` menjadi `statusReview` | `memakai nilai bawaan saat URL kosong` dan `menolak kolom urut di luar whitelist` (2 tes) | Tidak diperlukan |
+| Menghilangkan validasi tanggal nyata dengan menghapus pemeriksaan round-trip tanggal | `tanggal tidak nyata 2026-02-31 ditolak` dan `tanggal tidak nyata 2026-02-29 ditolak` (2 tes) | Tidak diperlukan |
+| Menghilangkan proses salin parameter dengan mengganti `new URLSearchParams(params)` menjadi `params` | `tidak mengubah objek asal` (1 tes) | Tidak diperlukan |
+
+Setelah ketiga perubahan sementara dikembalikan, seluruh **27 tes kembali lulus**.
+
+### Soal 4: Kasus Batas Milikku
+
+| Masukan | Perilaku yang kuputuskan | Alasan |
+|---|---|---|
+| `halaman=007` | Diterima dan menghasilkan angka `7` | Nol di depan tidak mengubah nilai angka dan masukan tetap berupa digit yang valid. |
+| `status=BELUM` | Ditolak dan menghasilkan `undefined` | Nilai status harus sesuai dengan pilihan yang tersedia (`belum` atau `sudah`) dan bersifat sensitif terhadap huruf besar-kecil. |
+
+Kedua kasus batas berhasil diuji tanpa perlu mengubah kode sumber `paramJurnal.ts`.
+
+### Soal 5: Kenapa Fungsi Murni Lebih Mudah Diuji
+Pure function lebih mudah diuji karena hasilnya selalu bergantung pada input yang diberikan dan tidak dipengaruhi oleh kondisi di luar fungsi. Pengujian dapat dilakukan secara langsung tanpa perlu menyiapkan API, database, atau state global sehingga hasilnya lebih konsisten dan mudah diprediksi.
+
+### Keterbatasan Hari Ini
+- Pengujian masih berfokus pada fungsi murni di `src/lib/paramJurnal.ts`.
+- Komponen React dan halaman aplikasi belum diuji karena pengujian tersebut mulai dikerjakan pada Selasa.
+- MSW sudah dipasang sebagai persiapan untuk pengujian yang melibatkan API pada hari berikutnya.
+- Hasil akhir pengujian: **29 tes lulus dari 29 tes** menggunakan `npm run test:run`.
