@@ -2011,3 +2011,65 @@ Pure function lebih mudah diuji karena hasilnya selalu bergantung pada input yan
 - Komponen React dan halaman aplikasi belum diuji karena pengujian tersebut mulai dikerjakan pada Selasa.
 - MSW sudah dipasang sebagai persiapan untuk pengujian yang melibatkan API pada hari berikutnya.
 - Hasil akhir pengujian: **29 tes lulus dari 29 tes** menggunakan `npm run test:run`.
+
+## Minggu 23, Selasa: Menguji Komponen: Seperti Pengguna Memakainya 
+
+### Tes yang ditulis
+
+- `Button`: 4 tes untuk memeriksa varian, ukuran, dan perilaku tombol.
+- `KepalaUrut`: 4 tes untuk memeriksa urutan kolom dan atribut aksesibilitas `aria-sort`.
+- `AppShell`: 7 tes untuk memeriksa navigasi, menu mobile, tautan lompat ke konten, hak akses menu mentor, nama pengguna, dan proses keluar.
+- `StatusBadge`: 3 tes untuk memeriksa tampilan status jurnal.
+- `PilihTema`: 4 tes untuk memeriksa pilihan tema dan penerapan mode gelap.
+- Total tes baru: **22 tes**.
+- Total seluruh pengujian setelah penambahan: **51 tes**, terdiri dari 6 file pengujian.
+
+### Soal 1: Perbedaan dari Contoh Materi
+
+- Nama komponen `Tombol` disesuaikan menjadi `Button` mengikuti nama komponen yang digunakan dalam proyek. Impor `react-router-dom` disesuaikan menjadi `react-router` karena proyek menggunakan paket tersebut.
+- Mock `useAuth` dibuat lebih lengkap dengan data autentikasi, identitas pengguna, nama, role peserta atau mentor, serta fungsi `keluar`. Dengan demikian, pengujian dapat memeriksa kondisi autentikasi dan hak akses pengguna.
+- `AppShell` dirender di dalam `Route path="*"` agar seluruh halaman yang bukan halaman login menggunakan layout aplikasi. Route `/login` disediakan secara terpisah sehingga pengujian proses keluar dapat memastikan pengguna diarahkan ke halaman login.
+
+### Soal 2: StatusBadge
+
+Aturan yang dijaga oleh pengujian:
+
+- Status `belum` menampilkan teks **Belum direview**.
+- Status `sudah` menampilkan teks **Sudah direview**.
+- Tampilan status menggunakan teks yang jelas sehingga informasi tidak hanya bergantung pada warna.
+
+### Soal 3: PilihTema
+
+Empat pengujian dilakukan untuk memastikan:
+
+1. Memilih tema Gelap menambahkan kelas `dark` pada elemen HTML, sedangkan memilih Terang menghapus kelas tersebut.
+2. Tema Gelap yang tersimpan di `localStorage` dapat dipulihkan ketika komponen dimuat kembali.
+3. Nilai tema tidak valid di `localStorage` diabaikan dan menggunakan nilai bawaan Sistem.
+4. Pilihan Sistem mengikuti preferensi tema perangkat melalui `matchMedia`.
+
+Seluruh empat pengujian berhasil.
+
+### Soal 4: Perusakan Aksesibilitas
+
+| Perusakan | Tes yang gagal | Pesan |
+|---|---|---|
+| Menghapus `aria-label` pada tombol hamburger | 2 tes menu mobile dan pemilihan Profil | Nama aksesibel tombol tidak ditemukan. Tombol memiliki `Name ""`. |
+| Menghapus `aria-expanded` pada tombol hamburger | 2 tes menu mobile dan pemilihan Profil | Atribut `aria-expanded` tidak ditemukan; pengujian mengharapkan nilai `false` atau `true`, tetapi menerima `null`. |
+
+Setelah kedua atribut dikembalikan, seluruh pengujian kembali berhasil dengan hasil **51 tes lulus**.
+
+Percobaan ini membuktikan bahwa nama aksesibel dan status tombol diperlukan agar menu dapat dikenali dan digunakan dengan baik oleh teknologi bantu.
+
+### Soal 5: getByTestId vs Peran
+
+- **Percobaan pertama – `getByTestId`:** Menambahkan atribut `data-testid="menu-utama"` pada elemen `<nav>` di `AppShell.tsx`, kemudian mengujinya menggunakan `screen.getByTestId("menu-utama")`. Pengujian berhasil dengan 8 tes lulus.
+- **Percobaan kedua – `getByRole`:** Menghapus atribut `data-testid` dan mengganti pengujian dengan `screen.getByRole("navigation", { name: "Utama" })`. Pengujian tetap berhasil dengan 8 tes lulus.
+- **Percobaan ketiga – Menghapus `aria-label`:** Menghapus sementara `aria-label="Utama"` pada navigasi. Pengujian gagal karena elemen navigasi tidak lagi memiliki nama aksesibel "Utama". Hasilnya 1 tes gagal dan 7 tes berhasil.
+- **Pemulihan dan pembersihan:** Mengembalikan `aria-label="Utama"` serta menghapus tes sementara dan atribut `data-testid`. Setelah dibersihkan, pengujian `AppShell` kembali menjadi 7 tes dan seluruh pengujian proyek berhasil.
+- **Kesimpulan:** `getByRole` lebih disarankan karena menguji elemen berdasarkan peran dan nama aksesibel yang dikenali pengguna, bukan berdasarkan atribut khusus yang hanya digunakan untuk kebutuhan pengujian.
+
+### Keterbatasan
+
+- jsdom tidak memuat CSS, sehingga tata letak responsif dan tampilan visual tidak dapat diuji secara langsung melalui Vitest.
+- `useAuth` dipalsukan menggunakan mock, sehingga integrasi dengan `AuthProvider` yang sebenarnya belum teruji.
+- Pengujian komponen memastikan perilaku dan aksesibilitas berdasarkan DOM, tetapi pemeriksaan visual tetap memerlukan pengujian langsung melalui browser.
