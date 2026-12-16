@@ -1,11 +1,50 @@
 <!doctype html>
-<html lang="en">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>magang-web</title>
+    <meta name="theme-color" content="#0f172a" />
+    <title>Jurnal Magang</title>
+
+    <script>
+      (function () {
+        try {
+          var simpan = JSON.parse(localStorage.getItem("tema") || "null");
+          var gelap =
+            simpan === "gelap" ||
+            ((simpan === null || simpan === "sistem") &&
+              window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+          if (gelap) {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <style>
+      html {
+        background: #f8fafc;
+      }
+
+      html.dark {
+        background: #0f172a;
+        color-scheme: dark;
+      }
+
+      html:not(.dark) {
+        color-scheme: light;
+      }
+
+      body {
+        min-height: 100vh;
+        margin: 0;
+        background: inherit;
+      }
+    </style>
   </head>
+
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

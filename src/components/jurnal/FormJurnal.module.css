@@ -1,11 +1,11 @@
-/* src/components/jurnal/FormJurnal.module.css */
+
 .form {
   display: grid;
   gap: 16px;
   padding: 20px;
-  background: white;
-  border: 1px solid #e5e7eb;
-  border-radius: var(--jari-jari);
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
 }
 
 .kolom {
@@ -14,16 +14,23 @@
 }
 
 .label {
+  color: #1e293b;
   font-weight: 600;
 }
 
 .input {
-  width: 100%;
   box-sizing: border-box;
+  width: 100%;
   padding: 8px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: var(--jari-jari);
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #fff;
+  color: #1e293b;
   font: inherit;
+}
+
+.input::placeholder {
+  color: #94a3b8;
 }
 
 textarea.input {
@@ -32,16 +39,50 @@ textarea.input {
 }
 
 .input:focus-visible {
-  outline: 2px solid var(--warna-utama);
+  outline: 2px solid #93c5fd;
   outline-offset: 1px;
+  border-color: #2563eb;
 }
 
 .inputError {
-  border-color: var(--warna-bahaya);
+  border-color: #dc2626;
 }
 
 .error {
   margin: 0;
-  color: var(--warna-bahaya);
+  color: #dc2626;
   font-size: 0.875rem;
+}
+
+/* Dark mode */
+:global(.dark) .form {
+  border-color: #334155;
+  background: #1e293b;
+}
+
+:global(.dark) .label {
+  color: #e2e8f0;
+}
+
+:global(.dark) .input {
+  border-color: #475569;
+  background: #0f172a;
+  color: #f1f5f9;
+}
+
+:global(.dark) .input::placeholder {
+  color: #64748b;
+}
+
+:global(.dark) .input:focus-visible {
+  outline-color: #60a5fa;
+  border-color: #60a5fa;
+}
+
+:global(.dark) .inputError {
+  border-color: #f87171;
+}
+
+:global(.dark) .error {
+  color: #fca5a5;
 }

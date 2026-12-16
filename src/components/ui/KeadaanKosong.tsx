@@ -1,3 +1,4 @@
+
 import type { ReactNode } from "react";
 
 interface KeadaanKosongProps {
@@ -10,11 +11,11 @@ export function KeadaanKosong({
   children,
 }: KeadaanKosongProps) {
   return (
-    <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center">
+    <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center dark:border-slate-700">
       <p className="font-medium">{judul}</p>
 
       {children && (
-        <div className="mt-2 text-sm text-slate-600">
+        <div className="mt-2 text-sm text-slate-600 dark:text-slate-300">
           {children}
         </div>
       )}

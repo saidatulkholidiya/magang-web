@@ -12,6 +12,9 @@ import { Button } from "../ui/Button";
 
 const KOLOM = ["statusReview", "catatan"] as const;
 
+const KELAS_KOLOM =
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-brand dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100";
+
 function keBodyReview(nilai: NilaiFormReview) {
   return nilai.statusReview === "sudah"
     ? { statusReview: "sudah" as const, catatan: nilai.catatan }
@@ -67,7 +70,7 @@ export function FormReview({ jurnal }: { jurnal: Jurnal }) {
   return (
     <form onSubmit={kirim} noValidate className="space-y-2">
       {errors.root?.server && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-sm text-danger dark:text-red-400">
           {errors.root.server.message}
         </p>
       )}
@@ -75,7 +78,7 @@ export function FormReview({ jurnal }: { jurnal: Jurnal }) {
       <div>
         <label
           htmlFor={idStatus}
-          className="mb-1 block text-sm font-medium text-slate-700"
+          className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200"
         >
           Status review
         </label>
@@ -83,7 +86,7 @@ export function FormReview({ jurnal }: { jurnal: Jurnal }) {
         <select
           id={idStatus}
           {...register("statusReview")}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-brand"
+          className={KELAS_KOLOM}
         >
           <option value="sudah">Sudah direview</option>
           <option value="belum">Kembalikan ke belum</option>
@@ -93,7 +96,7 @@ export function FormReview({ jurnal }: { jurnal: Jurnal }) {
       <div>
         <label
           htmlFor={idCatatan}
-          className="mb-1 block text-sm font-medium text-slate-700"
+          className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-200"
         >
           Catatan {status === "sudah" ? "(wajib)" : "(opsional)"}
         </label>
@@ -106,14 +109,14 @@ export function FormReview({ jurnal }: { jurnal: Jurnal }) {
           }
           {...register("catatan")}
           rows={3}
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-brand"
+          className={KELAS_KOLOM}
         />
 
         {errors.catatan && (
           <p
             id={`${idCatatan}-error`}
             role="alert"
-            className="mt-1 text-sm text-danger"
+            className="mt-1 text-sm text-danger dark:text-red-400"
           >
             {errors.catatan.message}
           </p>

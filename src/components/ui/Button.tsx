@@ -1,4 +1,3 @@
-
 import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "../../utils/cn";
 
@@ -10,7 +9,7 @@ type ButtonProps = ComponentPropsWithoutRef<"button"> & {
 const variantClass = {
   primary: "bg-brand text-white hover:bg-brand-dark focus-visible:outline-brand",
   secondary:
-    "border border-brand bg-white text-brand hover:bg-brand-50 focus-visible:outline-brand",
+    "border border-brand bg-white text-brand hover:bg-brand-50 focus-visible:outline-brand dark:border-blue-400 dark:bg-slate-800 dark:text-blue-400 dark:hover:bg-slate-700",
   danger: "bg-danger text-white hover:bg-danger-dark focus-visible:outline-danger",
 };
 

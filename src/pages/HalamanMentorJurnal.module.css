@@ -10,13 +10,13 @@
 .header {
   min-width: 0;
   padding: 1.25rem;
-  border: 1px solid #d6ebe7;
+  border: 1px solid #dbeafe;
   border-radius: 16px;
-  background: linear-gradient(135deg, #e9f7f4, #f7fbfa);
+  background: linear-gradient(135deg, #eff6ff, #ffffff);
 }
 
 .eyebrow {
-  color: #087e75;
+  color: #2563eb;
   font-size: 0.75rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -24,14 +24,14 @@
 
 .header h2 {
   margin: 0.5rem 0;
-  color: #193c3a;
+  color: #1e293b;
   font-size: 1.7rem;
 }
 
 .header p {
   max-width: 520px;
   margin: 0;
-  color: #607674;
+  color: #64748b;
   line-height: 1.6;
 }
 
@@ -42,20 +42,20 @@
   gap: 1rem;
   min-width: 0;
   padding: 1rem;
-  border: 1px solid #e2e9e8;
+  border: 1px solid #e2e8f0;
   border-radius: 14px;
   background: #fff;
 }
 
 .filterPanel h3 {
   margin: 0;
-  color: #263f3d;
+  color: #1e293b;
   font-size: 1rem;
 }
 
 .filterPanel p {
   margin: 0.35rem 0 0;
-  color: #788987;
+  color: #64748b;
   font-size: 0.85rem;
 }
 
@@ -63,7 +63,7 @@
   display: grid;
   min-width: 0;
   gap: 0.4rem;
-  color: #405653;
+  color: #334155;
   font-size: 0.85rem;
   font-weight: 600;
 }
@@ -74,10 +74,10 @@
   width: 100%;
   min-width: 0;
   padding: 0.65rem;
-  border: 1px solid #cbd9d6;
+  border: 1px solid #cbd5e1;
   border-radius: 9px;
   background: #fff;
-  color: #263f3d;
+  color: #1e293b;
   font: inherit;
 }
 
@@ -90,10 +90,10 @@
 .card {
   min-width: 0;
   padding: 1.25rem;
-  border: 1px solid #e2e9e8;
+  border: 1px solid #e2e8f0;
   border-radius: 14px;
   background: #fff;
-  box-shadow: 0 3px 12px rgb(25 55 55 / 5%);
+  box-shadow: 0 3px 12px rgb(15 23 42 / 5%);
 }
 
 .cardHeader {
@@ -105,7 +105,7 @@
 }
 
 .tanggal {
-  color: #788987;
+  color: #64748b;
   font-size: 0.85rem;
 }
 
@@ -119,18 +119,18 @@
 }
 
 .badgeBelum {
-  background: #fff3d9;
-  color: #946116;
+  background: #fef3c7;
+  color: #92400e;
 }
 
 .badgeSudah {
-  background: #ddf5e9;
-  color: #087653;
+  background: #dcfce7;
+  color: #166534;
 }
 
 .judul {
   margin: 1rem 0;
-  color: #203c39;
+  color: #1e293b;
   font-size: 1.15rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -139,38 +139,38 @@
 .catatan {
   margin: 0 0 1rem;
   padding: 0.9rem 1rem;
-  border-left: 3px solid #159b8e;
+  border-left: 3px solid #2563eb;
   border-radius: 6px;
-  background: #f1f8f7;
+  background: #eff6ff;
 }
 
 .catatan strong {
-  color: #28615b;
+  color: #1d4ed8;
   font-size: 0.85rem;
 }
 
 .catatan p {
   margin: 0.45rem 0 0;
-  color: #526866;
+  color: #475569;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
 .review {
   padding-top: 1.1rem;
-  border-top: 1px solid #edf0f0;
+  border-top: 1px solid #e2e8f0;
 }
 
 .review :global(h3) {
   margin: 0 0 1rem;
-  color: #294444;
+  color: #1e293b;
   font-size: 1rem;
 }
 
 .review :global(label) {
   display: block;
   margin: 0.9rem 0 0.4rem;
-  color: #435858;
+  color: #334155;
   font-size: 0.875rem;
   font-weight: 600;
 }
@@ -182,10 +182,10 @@
   width: 100%;
   max-width: 100%;
   padding: 0.75rem 0.85rem;
-  border: 1px solid #cbd8d7;
+  border: 1px solid #cbd5e1;
   border-radius: 9px;
   background: #fff;
-  color: #263b3b;
+  color: #1e293b;
   font: inherit;
 }
 
@@ -200,14 +200,14 @@
 
 .review :global(select:focus),
 .review :global(textarea:focus) {
-  outline: 2px solid #b4e2dc;
-  border-color: #159b8e;
+  outline: 2px solid #bfdbfe;
+  border-color: #2563eb;
 }
 
 .review :global(small) {
   display: block;
   margin-top: 0.45rem;
-  color: #788987;
+  color: #64748b;
   font-size: 0.8rem;
 }
 
@@ -229,12 +229,12 @@
 }
 
 .pagination span {
-  color: #718080;
+  color: #64748b;
   font-size: 0.875rem;
 }
 
 .pagination strong {
-  color: #294444;
+  color: #1e293b;
 }
 
 .state {
@@ -242,7 +242,7 @@
   justify-items: center;
   gap: 1rem;
   padding: 2rem 1rem;
-  border: 1px solid #e2e9e8;
+  border: 1px solid #e2e8f0;
   border-radius: 14px;
   background: #fff;
   text-align: center;
@@ -250,14 +250,14 @@
 
 .state p {
   margin: 0;
-  color: #718080;
+  color: #64748b;
 }
 
 .spinner {
   width: 28px;
   height: 28px;
-  border: 3px solid #d8eeeb;
-  border-top-color: #159b8e;
+  border: 3px solid #dbeafe;
+  border-top-color: #2563eb;
   border-radius: 50%;
   animation: putar 0.8s linear infinite;
 }
@@ -266,6 +266,83 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Dark mode */
+:global(.dark) .header {
+  border-color: #334155;
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+}
+
+:global(.dark) .eyebrow,
+:global(.dark) .catatan strong {
+  color: #93c5fd;
+}
+
+:global(.dark) .header h2,
+:global(.dark) .filterPanel h3,
+:global(.dark) .judul,
+:global(.dark) .review :global(h3),
+:global(.dark) .pagination strong {
+  color: #f1f5f9;
+}
+
+:global(.dark) .header p,
+:global(.dark) .filterPanel p,
+:global(.dark) .tanggal,
+:global(.dark) .pagination span,
+:global(.dark) .state p,
+:global(.dark) .review :global(small) {
+  color: #94a3b8;
+}
+
+:global(.dark) .filterPanel,
+:global(.dark) .card,
+:global(.dark) .state {
+  border-color: #334155;
+  background: #1e293b;
+}
+
+:global(.dark) .filterPanel label,
+:global(.dark) .review :global(label) {
+  color: #cbd5e1;
+}
+
+:global(.dark) .filterPanel select,
+:global(.dark) .filterPanel input,
+:global(.dark) .review :global(select),
+:global(.dark) .review :global(textarea) {
+  border-color: #475569;
+  background: #0f172a;
+  color: #f1f5f9;
+}
+
+:global(.dark) .catatan {
+  border-left-color: #60a5fa;
+  background: #1e3a5f;
+}
+
+:global(.dark) .catatan p {
+  color: #cbd5e1;
+}
+
+:global(.dark) .review {
+  border-top-color: #334155;
+}
+
+:global(.dark) .badgeBelum {
+  background: #78350f;
+  color: #fde68a;
+}
+
+:global(.dark) .badgeSudah {
+  background: #14532d;
+  color: #bbf7d0;
+}
+
+:global(.dark) .spinner {
+  border-color: #334155;
+  border-top-color: #60a5fa;
 }
 
 @media (max-width: 560px) {
