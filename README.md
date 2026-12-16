@@ -2073,3 +2073,52 @@ Percobaan ini membuktikan bahwa nama aksesibel dan status tombol diperlukan agar
 - jsdom tidak memuat CSS, sehingga tata letak responsif dan tampilan visual tidak dapat diuji secara langsung melalui Vitest.
 - `useAuth` dipalsukan menggunakan mock, sehingga integrasi dengan `AuthProvider` yang sebenarnya belum teruji.
 - Pengujian komponen memastikan perilaku dan aksesibilitas berdasarkan DOM, tetapi pemeriksaan visual tetap memerlukan pengujian langsung melalui browser.
+
+## Minggu 23, Rabu: MSW dan Tes Halaman
+
+### Soal 1: Setup
+
+- Penyebab dan perbaikan error "Invalid URL": MSW berjalan di lingkungan Node.js sehingga membutuhkan URL absolut untuk mengenali alamat endpoint. URL relatif seperti `/api/v1/jurnal` tidak dapat langsung diproses. Perbaikannya adalah mengatur `VITE_API_URL` di konfigurasi `test.env` menggunakan alamat absolut `http://localhost:3000/api/v1`.
+- Perbedaan dari contoh materi: endpoint yang digunakan menyesuaikan API proyek, yaitu `/jurnal` untuk mentor dan `/me/jurnal` untuk peserta. Bentuk respons mengikuti API proyek dengan properti `sukses`, `pesan`, `data`, dan `meta`, serta field jurnal seperti `kegiatan`, `statusReview`, dan `createdAt`.
+- Membuat handler MSW, server pengujian, setup, dan helper render yang menyediakan `QueryClientProvider` serta `MemoryRouter`.
+- Mengatur `onUnhandledRequest: "error"` agar permintaan yang tidak memiliki handler tidak terlewat saat pengujian.
+
+### Soal 2: Halaman review mentor
+
+- Jumlah tes: 8 tes.
+- Pengujian mencakup tampilan data, loading, error, keadaan kosong dengan filter, keadaan kosong tanpa filter, penghapusan filter, pemetaan parameter URL ke API, dan penolakan parameter URL yang tidak valid.
+- `within(tabel)` digunakan untuk membatasi pencarian elemen di dalam tabel agar tidak mengambil elemen lain di luar tabel. Opsi `{ selector: "span" }` dapat digunakan untuk membatasi pencarian pada elemen `span` ketika teks yang sama muncul pada elemen lain.
+- Dua tes parameter membuktikan bahwa parameter URL diterjemahkan menjadi nama parameter API yang benar dan nilai URL yang tidak valid tidak diteruskan sebagai parameter yang tidak sah.
+
+### Soal 3: Handler dihapus
+
+- Handler GET `/jurnal` dihapus sementara untuk membuktikan bahwa permintaan tanpa handler tidak berhasil diproses seperti biasa.
+- Pengujian halaman mentor gagal dan menampilkan keadaan error karena permintaan tidak mendapatkan respons dari handler yang sesuai. Log lengkap pesan MSW tidak tersimpan dalam catatan pengujian.
+- Setelah handler dikembalikan, seluruh pengujian kembali berhasil.
+- `onUnhandledRequest: "error"` lebih aman daripada `"warn"` karena permintaan yang tidak tertangani langsung ditandai sebagai kesalahan, bukan hanya peringatan yang berpotensi terlewat.
+
+### Soal 4: Halaman Jurnal Saya
+
+- Membuat 5 tes untuk halaman peserta: menampilkan data jurnal, menampilkan loading, menampilkan error dan mencoba kembali, menampilkan keadaan kosong beserta tautan untuk menulis jurnal, serta menangani halaman di luar jangkauan.
+- Pengujian tombol "Coba lagi" menggunakan handler dengan opsi `once: true`. Respons pertama dibuat gagal, sedangkan permintaan berikutnya menggunakan handler default sehingga data berhasil ditampilkan.
+- Hasil pengujian: seluruh 5 tes halaman peserta berhasil.
+
+### Soal 5: Kondisi sulit
+
+- **Teks panjang di jsdom:** membuat kegiatan menggunakan `"Kegiatan ".repeat(25).trim()` dan memastikan seluruh teks ditemukan di dalam tabel. Pengujian membuktikan teks tidak hilang dari DOM, tetapi tidak membuktikan tata letak visual karena jsdom tidak menghitung CSS.
+- **Pemeriksaan manual pada 360 px dan 1280 px:** berhasil dilakukan menggunakan jurnal dengan teks kegiatan sepanjang sekitar 200–250 karakter. Teks kegiatan tampil utuh, membungkus dengan baik, dan tidak membuat tabel melebar atau merusak tampilan halaman.
+- **Respons lambat:** menggunakan `delay(150)` dari MSW untuk menunda respons. Pengujian memastikan keadaan memuat tampil terlebih dahulu, kemudian tabel dan data ditampilkan setelah respons diterima.
+- **Kedua pengujian otomatis Soal 5 berhasil dijalankan.**
+
+### Hasil Pengujian
+
+- Pengujian halaman mentor: 10 tes berhasil.
+- Pengujian halaman peserta: 5 tes berhasil.
+- Total seluruh pengujian: 66 tes berhasil dari 8 file pengujian.
+- Tidak ada tes yang gagal pada pengujian terakhir.
+- Pemeriksaan manual tampilan teks panjang pada ukuran 360 px dan 1280 px berhasil.
+
+### Keterbatasan
+
+- Interaksi dalam halaman seperti klik pagination dan proses review belum diuji pada tugas Rabu; pengujian tersebut dilanjutkan pada Kamis dan Jumat.
+- Tes menggunakan jsdom tidak menguji tata letak CSS atau perilaku responsif secara visual. Oleh karena itu, pemeriksaan manual tetap dilakukan untuk memastikan tampilan teks panjang pada ukuran layar berbeda.
