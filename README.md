@@ -2122,3 +2122,43 @@ Percobaan ini membuktikan bahwa nama aksesibel dan status tombol diperlukan agar
 
 - Interaksi dalam halaman seperti klik pagination dan proses review belum diuji pada tugas Rabu; pengujian tersebut dilanjutkan pada Kamis dan Jumat.
 - Tes menggunakan jsdom tidak menguji tata letak CSS atau perilaku responsif secara visual. Oleh karena itu, pemeriksaan manual tetap dilakukan untuk memastikan tampilan teks panjang pada ukuran layar berbeda.
+
+## Minggu 23, Kamis: Form Login, Protected Route, dan Refresh Token
+
+### Soal 1: Form Login
+
+- Tes: 422 (pesan validasi dari server), 401 (email atau password salah), 429 (terlalu banyak percobaan), jaringan terputus, login berhasil, tombol saat mengirim, dan sesi masih berlaku. **Semua 7 tes lulus.**
+- Keputusan tentang validasi klien di login: Form login tidak menambahkan validasi mandiri di sisi klien. Validasi utama tetap dilakukan oleh server. Respons kesalahan dari server dipetakan menjadi pesan yang sesuai pada form.
+- Perbedaan dari contoh materi: Pengujian disesuaikan dengan struktur komponen dan halaman yang digunakan dalam proyek. Tes mencakup kondisi respons server dan interaksi pengguna, termasuk kondisi tombol ketika permintaan login masih berlangsung.
+
+### Soal 2: RutePrivat dan RuteRole
+
+- Lima keadaan RutePrivat dan tiga keadaan akses mentor: **Semua 8 tes lulus.** RutePrivat menguji pengguna yang belum login, pengalihan dengan mempertahankan tujuan awal, pengguna yang sudah login, status memeriksa sesi, dan kondisi galat. RuteRole menguji peserta yang mengakses halaman mentor, mentor yang memiliki akses, serta pengguna yang belum login.
+- Kenapa tes "memeriksa" penting (bug kedip ke login): Saat aplikasi masih memeriksa sesi, pengguna belum dapat dipastikan sudah login atau belum. Tes ini memastikan aplikasi tidak langsung mengarahkan pengguna ke halaman login sebelum proses pemeriksaan selesai.
+- Kenapa tes "galat" penting (server mati bukan berarti belum login): Gangguan server atau kegagalan pemeriksaan sesi tidak boleh dianggap sebagai kondisi pengguna belum login. Aplikasi menampilkan pesan galat dan menyediakan tombol untuk mencoba kembali.
+
+### Soal 3: Refresh Token
+
+- Enam tes klien: **Semua 6 tes lulus.** Pengujian mencakup refresh ketika token kedaluwarsa, beberapa permintaan bersamaan yang hanya menjalankan satu proses refresh (*single-flight*), tidak melakukan refresh untuk `UNAUTHORIZED`, percobaan ulang permintaan hanya satu kali, refresh dengan respons 401 yang mengakhiri sesi, dan kegagalan jaringan saat refresh.
+- Tes integrasi sesi berakhir: **1 tes lulus.** Pengujian menggunakan `AuthProvider` asli untuk memastikan ketika refresh token ditolak, sesi pengguna diakhiri dan aplikasi mengarahkan pengguna ke halaman login.
+- Bug yang ditemukan dan perbaikannya: Tidak ditemukan kegagalan fungsional pada pengujian refresh token. Seluruh enam tes klien dan satu tes integrasi berhasil dijalankan.
+
+### Soal 4: Akses Langsung ke /mentor
+
+Peserta yang sudah login dan mencoba membuka `/mentor/jurnal` secara langsung diarahkan ke halaman `/403`. Mentor yang sudah login dapat membuka halaman panel mentor, sedangkan pengguna yang belum login diarahkan ke halaman `/login` terlebih dahulu.
+
+Pembatasan akses berdasarkan role mencegah peserta membuka halaman yang bukan hak aksesnya. Pengujian dilakukan melalui tiga skenario pada `RuteRole.test.tsx` dan semuanya lulus.
+
+Pemeriksaan role di frontend merupakan lapisan pembatasan tampilan dan pengalaman pengguna, bukan pengamanan utama. Backend tetap menjadi penentu hak akses dan harus memvalidasi setiap permintaan ke endpoint khusus mentor serta mengembalikan respons `403 FORBIDDEN` apabila pengguna tidak memiliki izin.
+
+### Soal 5: Statistik
+
+- File tes: **13**
+- Tes: **88**
+- Durasi: **27,37 detik**
+- File tes dengan durasi paling lama: `src/pages/HalamanJurnal.test.tsx`, yaitu sekitar **20,96 detik**.
+
+### Keterbatasan
+
+- `AuthProvider` asli baru diuji melalui satu alur integrasi, yaitu refresh token yang ditolak hingga sesi berakhir dan pengguna diarahkan ke halaman login. Pengujian ini belum mencakup seluruh kemungkinan alur autentikasi.
+- Interaksi di halaman mentor, seperti proses review jurnal dan pagination, belum diuji secara menyeluruh dan menjadi pekerjaan berikutnya pada hari Jumat.

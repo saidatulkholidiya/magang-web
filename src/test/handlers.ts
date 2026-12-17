@@ -1,13 +1,25 @@
+
 import { http, HttpResponse } from "msw";
-import type { Jurnal, PaginationMeta } from "../api/types";
+import type { Jurnal, PaginationMeta, Peserta } from "../api/types";
 
 export const API =
   import.meta.env.VITE_API_URL || "http://localhost:3000/api/v1";
 
-// Factory untuk membuat data jurnal pengujian.
-export function buatJurnal(
-  perubahan: Partial<Jurnal> = {},
-): Jurnal {
+export function buatPeserta(perubahan: Partial<Peserta> = {}): Peserta {
+  return {
+    id: 1,
+    nama: "Peserta Tes",
+    sekolah: "SMK Contoh",
+    email: "peserta@contoh.id",
+    fase: 1,
+    status: "aktif",
+    role: "peserta",
+    createdAt: "2026-12-17T08:00:00.000Z",
+    ...perubahan,
+  };
+}
+
+export function buatJurnal(perubahan: Partial<Jurnal> = {}): Jurnal {
   return {
     id: 1,
     pesertaId: 1,
@@ -22,7 +34,6 @@ export function buatJurnal(
   };
 }
 
-// Factory untuk metadata pagination.
 export function buatMeta(
   perubahan: Partial<PaginationMeta> = {},
 ): PaginationMeta {
@@ -37,7 +48,14 @@ export function buatMeta(
   };
 }
 
-// Membuat respons daftar jurnal yang berhasil.
+export function balasSukses<T>(data: T, pesan = "Berhasil") {
+  return {
+    sukses: true,
+    pesan,
+    data,
+  };
+}
+
 export function balasDaftar(
   daftar: Jurnal[] = [buatJurnal()],
   meta: PaginationMeta = buatMeta(),
@@ -50,17 +68,33 @@ export function balasDaftar(
   });
 }
 
-// Membuat respons error API.
+// Tetap mendukung pemanggilan lama balasError(status, pesan).
+// Pemanggilan baru bisa memakai balasError(status, kode, pesan).
 export function balasError(
   status = 500,
-  pesan = "Terjadi kesalahan pada server.",
+  kodeAtauPesan?: string,
+  pesan?: string,
 ) {
+  const kode =
+    pesan !== undefined
+      ? (kodeAtauPesan ?? "INTERNAL_ERROR")
+      : status === 401
+        ? "UNAUTHORIZED"
+        : status === 422
+          ? "VALIDATION_ERROR"
+          : status === 429
+            ? "RATE_LIMITED"
+            : "INTERNAL_ERROR";
+
+  const isiPesan =
+    pesan ?? kodeAtauPesan ?? "Terjadi kesalahan pada server.";
+
   return HttpResponse.json(
     {
       sukses: false,
       error: {
-        kode: "INTERNAL_ERROR",
-        pesan,
+        kode,
+        pesan: isiPesan,
       },
       requestId: "request-test-001",
     },
@@ -68,14 +102,17 @@ export function balasError(
   );
 }
 
-// Handler default untuk endpoint API.
-// Handler default untuk endpoint API.
 export const handlers = [
-  http.get(`${API}/jurnal`, () => {
-    return balasDaftar();
-  }),
+  http.get(`${API}/jurnal`, () => balasDaftar()),
+  http.get(`${API}/me/jurnal`, () => balasDaftar()),
 
-  http.get(`${API}/me/jurnal`, () => {
-    return balasDaftar();
-  }),
+  // Default: sesi tidak tersedia.
+  http.post(`${API}/auth/refresh`, () =>
+    balasError(401, "UNAUTHORIZED", "Sesi tidak valid."),
+  ),
+
+  // Profil peserta untuk proses pemulihan sesi.
+  http.get(`${API}/me`, () =>
+    HttpResponse.json(balasSukses(buatPeserta())),
+  ),
 ];
