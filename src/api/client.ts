@@ -1,4 +1,3 @@
-
 import { ApiError, adalahKode, bacaErrorBody } from "./errors";
 import { BASE_URL } from "../config";
 import type { RefreshResponse } from "./types";
@@ -134,7 +133,7 @@ async function kirim<T>(
 // Jika beberapa request memanggil fungsi ini bersamaan,
 // semuanya akan menggunakan Promise refresh yang sama.
 export function refreshSekali(): Promise<string> {
- //sedangRefresh = null;
+ 
  if (sedangRefresh === null) {
     sedangRefresh = (async () => {
       try {
