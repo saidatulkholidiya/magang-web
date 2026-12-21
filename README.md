@@ -2162,3 +2162,96 @@ Pemeriksaan role di frontend merupakan lapisan pembatasan tampilan dan pengalama
 
 - `AuthProvider` asli baru diuji melalui satu alur integrasi, yaitu refresh token yang ditolak hingga sesi berakhir dan pengguna diarahkan ke halaman login. Pengujian ini belum mencakup seluruh kemungkinan alur autentikasi.
 - Interaksi di halaman mentor, seperti proses review jurnal dan pagination, belum diuji secara menyeluruh dan menjadi pekerjaan berikutnya pada hari Jumat.
+
+## Minggu 23, Jumat: Coverage, CI, dan Rusakkan Kodeku
+
+### Soal 1: Coverage
+
+- **Percobaan tes tanpa `expect`:** Coverage dapat meningkat karena berkas dan baris kode dijalankan, tetapi tidak membuktikan hasilnya benar. Tes tanpa assertion tidak cukup untuk memastikan perilaku aplikasi sesuai harapan.
+- **Coverage awal:** 109 tes lulus dari 15 file tes.
+  - Statements: 56,80%
+  - Branches: 52,95%
+  - Functions: 49,06%
+  - Lines: 57,77%
+- **Tiga berkas dengan coverage terendah dan keputusannya:**
+
+| Berkas | Coverage | Keputusan |
+|---|---:|---|
+| `src/pages/HalamanDetailJurnal.tsx` | 0% | Menambahkan tes untuk ID tidak valid, loading, data berhasil, error, retry, informasi tambahan, dan review mentor. |
+| `src/pages/HalamanProfil.tsx` | 0% | Perlu tes khusus untuk halaman profil dan keadaan datanya. |
+| `src/pages/HalamanLampiran.tsx` | 0% | Perlu tes khusus untuk perilaku dan keadaan halaman lampiran. |
+
+- **Tes tambahan:** Menambahkan pengujian pada `src/pages/HalamanDetailJurnal.test.tsx` sebanyak 9 tes. Semua 9 tes berhasil dijalankan.
+- **Coverage sesudah penambahan tes:** Belum dilakukan pengukuran ulang coverage sehingga persentase sesudahnya belum dapat dibandingkan secara akurat.
+
+**Screenshot coverage awal:**
+
+![Screenshot coverage awal](docs//screenshots/coverage-awal.png)
+
+
+**Screenshot coverage src/data:**
+
+![Screenshot coverage src/data](docs/screenshots/coverage-src-data.png)
+
+**Screenshot coverage src/pages:**
+
+![Screenshot coverage src/pages](docs/screenshots/coverage-src-pages.png)
+
+**Screenshot coverage src/components:**
+
+![Screenshot coverage src/components](docs/screenshots/coverage-src-components.png)
+
+### Soal 2: GitHub Actions
+
+- **Alur kerja:** `.github/workflows/frontend-ci.yml`
+- Workflow menggunakan Node.js 20 dan menjalankan:
+  1. `npm ci`
+  2. `npm run lint`
+  3. `npm run test:run`
+  4. `npm run build`
+- **CI hijau:** Branch `minggu-23` dengan commit `1cf47d3` berhasil melewati pemeriksaan GitHub Actions. Pull Request dari `minggu-23` menuju `main` menunjukkan status **Ready to merge**.
+- **CI merah yang disengaja:** Menggunakan branch terpisah `uji-merah`. Pada `src/lib/paramJurnal.test.ts`, nilai harapan diubah dari `3` menjadi `4`. Tes gagal karena nilai aktual tetap `3`. Dari percobaan ini, dapat diketahui bahwa CI mendeteksi kegagalan tes dan menghentikan workflow.
+
+**Screenshot CI hijau:**
+
+![GitHub Actions berhasil](docs/screenshots/ci-hijau.png)
+
+**Screenshot CI merah:**
+
+![GitHub Actions gagal](docs/screenshots/ci-merah.png)
+
+### Soal 3: Rusakkan Kodeku
+
+| Bug yang disisipkan | File | Terdeteksi? | Tes yang gagal / tes tambahan |
+|---|---|---|---|
+| A. Mengubah pemeriksaan angka dari `>= 1` menjadi `> 1` | `src/utils/url.ts` | Ya | Tes `bacaAngkaPositif` menerima nilai `1` gagal karena hasil menjadi `null`. |
+| B. Menghapus penghapusan parameter halaman saat filter berubah | `src/lib/paramJurnal.ts` | Ya | Tes perilaku `resetHalaman` mendeteksi parameter halaman yang tidak dihapus. |
+| C. Menukar nilai `aria-sort` | `src/components/jurnal/KepalaUrut.tsx` | Ya | Dua dari empat tes gagal karena nilai ascending dan descending tertukar. |
+| D. Menghapus fungsi penutup menu setelah memilih Profil | `src/components/layout/AppShell.tsx` | Ya | Tes `menutup menu setelah pengguna memilih Profil` gagal. |
+| E. Mengubah nama parameter API `sortBy` menjadi `sort` | `src/lib/paramJurnal.ts` | Ya | Tes `keFilterApi` gagal karena nama parameter yang dikirim tidak sesuai harapan. |
+
+**Bug yang lolos dan tes baru untuknya:** Tidak ada bug yang lolos dari lima percobaan mutasi A–E. Tes yang tersedia berhasil mendeteksi perubahan perilaku tersebut. Setelah kode dikembalikan, pengujian terkait kembali lulus.
+
+### Soal 4: Jumlah tes dan waktu
+
+| | Kamis | Jumat |
+|---|---:|---:|
+| File tes | 13 | 16 |
+| Tes | 88 | 118 |
+| Durasi | 27,37 detik | 46,95 detik |
+
+**Penyebab dan perbaikan (jika ada tes lambat):**
+
+Tes `src/pages/HalamanJurnal.test.tsx` menjadi salah satu tes yang memerlukan waktu paling lama. Pada pengujian Jumat, file tersebut menjalankan 5 tes dengan durasi sekitar 21,97 detik. Beberapa tes menunggu respons API tiruan dan perubahan keadaan halaman. Pengujian tetap berhasil, tetapi durasinya perlu diperhatikan agar proses CI tidak semakin lama.
+
+### Yang sengaja tidak diuji
+
+Pengujian tidak mencakup seluruh kemungkinan interaksi pengguna, seluruh kombinasi data dari server, dan seluruh kondisi lingkungan produksi. Pengujian juga tidak menggantikan pemeriksaan manual pada tampilan aplikasi di berbagai ukuran layar dan perangkat. Fokus pengujian minggu ini adalah memastikan fungsi utama, navigasi, penanganan error, pengurutan, filter, serta alur CI berjalan sesuai harapan.
+
+### Keterbatasan
+
+- Coverage tidak mengukur kualitas `expect` atau memastikan bahwa assertion benar-benar menguji perilaku yang penting.
+- Coverage 100% tidak menjamin aplikasi bebas bug.
+- Tes dengan MSW menggunakan respons tiruan sehingga tidak menjamin seluruh perilaku backend dan jaringan produksi.
+- Mutation testing yang dilakukan hanya mencakup lima perubahan kode, bukan semua kemungkinan kesalahan.
+- Durasi tes dapat berubah tergantung kondisi komputer dan lingkungan CI.
