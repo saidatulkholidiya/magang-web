@@ -2255,3 +2255,44 @@ Pengujian tidak mencakup seluruh kemungkinan interaksi pengguna, seluruh kombina
 - Tes dengan MSW menggunakan respons tiruan sehingga tidak menjamin seluruh perilaku backend dan jaringan produksi.
 - Mutation testing yang dilakukan hanya mencakup lima perubahan kode, bukan semua kemungkinan kesalahan.
 - Durasi tes dapat berubah tergantung kondisi komputer dan lingkungan CI.
+
+## Minggu 24, Senin: Docker Multi-Stage Frontend
+
+### Soal 1: Dockerfile Multi-Stage
+
+Frontend menggunakan Dockerfile multi-stage dengan dua tahap:
+
+1. **Build:** menggunakan `node:22-bookworm-slim` untuk instalasi dependensi dan menjalankan `npm run build`.
+2. **Production:** menggunakan `nginx:stable-alpine` untuk menyajikan hasil build dari folder `dist`.
+
+Image akhir hanya membawa file hasil build dan konfigurasi Nginx, tanpa Node.js dan dependensi development.
+
+### Soal 2: Konfigurasi Nginx
+
+Nginx digunakan sebagai web server sekaligus reverse proxy API.
+
+Konfigurasi yang diterapkan:
+
+- Request `/api/` diteruskan ke service API pada port 3000.
+- Request `/assets/` menggunakan cache selama satu tahun dengan `Cache-Control: public, immutable`.
+- Request halaman frontend menggunakan `try_files` dengan fallback ke `index.html` agar routing SPA dapat berjalan ketika halaman dibuka langsung.
+
+### Soal 5: Pengujian Frontend Secara Mandiri
+
+Frontend diuji tanpa menjalankan API di jaringan Docker yang sama.
+
+Hasil pengujian:
+
+| Pengujian | Hasil |
+|---|---|
+| Membuka `/` | HTTP 200 |
+| Membuka `/mentor/jurnal` | HTTP 200 |
+| Mengakses `/api/v1/health` | HTTP 502 |
+
+HTTP 502 terjadi karena service API belum tersedia pada jaringan Docker standalone. Nginx tetap dapat berjalan karena resolusi hostname API dilakukan saat request diterima.
+
+Eksperimen dengan menonaktifkan fallback SPA menghasilkan HTTP 404 ketika `/mentor/jurnal` diakses langsung. Setelah eksperimen, konfigurasi dikembalikan dan pengujian ulang menghasilkan HTTP 200.
+
+### Kesimpulan
+
+Docker multi-stage memisahkan proses build dan production sehingga image frontend lebih ringan. Nginx menangani penyajian file statis, cache aset, reverse proxy API, dan fallback routing SPA. Pengujian standalone membuktikan frontend dapat berjalan secara mandiri, sedangkan koneksi API membutuhkan service API yang tersedia pada jaringan Docker yang sama.
